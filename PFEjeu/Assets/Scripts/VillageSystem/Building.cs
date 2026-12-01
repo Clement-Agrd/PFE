@@ -9,6 +9,7 @@ namespace Core.Village
         [SerializeField, Min(1)] private int currentLevel = 1;
         [SerializeField] private Transform visualRoot;
         [SerializeField] private bool fitColliderToVisual;
+        [SerializeField] private bool useMeshColliders;
 
         [SerializeField, HideInInspector] private GameObject _currentVisual;
 
@@ -78,7 +79,14 @@ namespace Core.Village
 
             Transform parent = visualRoot != null ? visualRoot : transform;
             _currentVisual = Instantiate(data.visualPrefab, parent);
-            if (fitColliderToVisual) FitVisualCollider();
+            if (useMeshColliders)
+            {
+                foreach (var body in GetComponents<Collider>())
+                    if (!body.isTrigger) body.enabled = false;
+                VillageMeshCollision.Ground(transform, _currentVisual);
+                VillageMeshCollision.Apply(_currentVisual);
+            }
+            else if (fitColliderToVisual) FitVisualCollider();
         }
     }
 }
