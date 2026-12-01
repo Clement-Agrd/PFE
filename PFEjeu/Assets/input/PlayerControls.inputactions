@@ -402,19 +402,8 @@
                 },
                 {
                     "name": "",
-                    "id": "fdd0200e-76f2-425c-8b84-117114dc4cd2",
-                    "path": "<Gamepad>/buttonEast",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Roll",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "a6696d60-4ec1-40db-bf91-ea0c572f227b",
-                    "path": "<Gamepad>/leftStickPress",
+                    "path": "<Gamepad>/buttonEast",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
