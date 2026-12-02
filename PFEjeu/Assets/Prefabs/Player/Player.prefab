@@ -388,6 +388,7 @@ MonoBehaviour:
   staminaFill: {fileID: 8021783402907265609}
   canvasGroup: {fileID: 4052462965096505671}
   targetCamera: {fileID: 2348394047694948022}
+  playerOffset: {x: 0.65, y: 1.2}
   hideWhenFull: 1
   hideDelay: 0.6
   fadeSpeed: 8
@@ -695,6 +696,7 @@ MonoBehaviour:
   minimumSprintInput: 0.35
   allowSprintWhileAiming: 0
   allowSprintWhileAttacking: 0
+  jumpStaminaCost: 12
   jumpHeight: 1.6
   gravity: -25
   groundedVerticalVelocity: -2
@@ -809,6 +811,7 @@ MonoBehaviour:
     queueOpensAt: 0.17
     hitRadius: 3
     forwardOffset: 0.5
+  staminaPerSwing: 8
 --- !u!114 &8476859788016329439
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -870,6 +873,8 @@ MonoBehaviour:
   trajectoryPreviewDuration: 2
   trajectoryWidth: 0.025
   trajectoryColor: {r: 1, g: 1, b: 1, a: 0.8}
+  staminaPerShot: 5
+  drawingStaminaPerSecond: 8
 --- !u!114 &2996941395369023088
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -898,6 +903,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 8
   attackMovementMultiplier: 0.4
+  staminaPerCast: 15
 --- !u!114 &8697141717061842652
 MonoBehaviour:
   m_ObjectHideFlags: 0

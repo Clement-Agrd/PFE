@@ -109,6 +109,10 @@ namespace ProfessionalTPS
                 0.8f
             );
 
+        [Header("Stamina")]
+        [SerializeField, Min(0f)] private float staminaPerShot = 5f;
+        [SerializeField, Min(0f)] private float drawingStaminaPerSecond = 8f;
+
         private float _drawTimer;
 
         private float _recoveryTimer;
@@ -191,7 +195,7 @@ namespace ProfessionalTPS
 
         public override void AttackPressed()
         {
-            if (IsBusy)
+            if (IsBusy || !TrySpendStamina(staminaPerShot))
                 return;
 
             IsBusy = true;
@@ -238,6 +242,11 @@ namespace ProfessionalTPS
 
             if (IsDrawing)
             {
+                if (Stamina != null && drawingStaminaPerSecond > 0f)
+                {
+                    Stamina.SpendContinuous(drawingStaminaPerSecond * deltaTime);
+                    if (!Stamina.IsInfinite && Stamina.CurrentStamina <= 0f) { Cancel(); return; }
+                }
                 _drawTimer +=
                     deltaTime;
 

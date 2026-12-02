@@ -150,6 +150,9 @@ namespace ProfessionalTPS
 
         private bool _queuedNext;
 
+        [Header("Stamina")]
+        [SerializeField, Min(0f)] private float staminaPerSwing = 8f;
+
         public override CombatMode Mode =>
             CombatMode.Melee;
 
@@ -282,6 +285,7 @@ namespace ProfessionalTPS
         private void StartStep(
             int index)
         {
+            if (!TrySpendStamina(staminaPerSwing)) { Cancel(); return; }
             _stepIndex =
                 Mathf.Clamp(
                     index,

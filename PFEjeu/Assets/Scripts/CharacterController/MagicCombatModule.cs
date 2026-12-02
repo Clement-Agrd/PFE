@@ -72,9 +72,12 @@ namespace ProfessionalTPS
         public override bool FaceCameraWhileBusy =>
             true;
 
+        [Header("Stamina")]
+        [SerializeField, Min(0f)] private float staminaPerCast = 15f;
+
         public override void AttackPressed()
         {
-            if (IsBusy)
+            if (IsBusy || !TrySpendStamina(staminaPerCast))
                 return;
 
             IsBusy = true;
