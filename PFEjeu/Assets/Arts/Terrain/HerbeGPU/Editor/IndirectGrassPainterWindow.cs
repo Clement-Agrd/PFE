@@ -30,7 +30,7 @@ namespace PFE.Vegetation.Editor
             window.minSize = new Vector2(330, 330); window.Show();
             if (Selection.activeGameObject != null) window.layer = Selection.activeGameObject.GetComponent<PaintedIndirectGrass>();
         }
-        private void OnEnable() { SceneView.duringSceneGui += SceneGUI; Undo.undoRedoPerformed += UndoRedo; }
+        private void OnEnable() { if(layer==null)layer=UnityEngine.Object.FindAnyObjectByType<PaintedIndirectGrass>(); SceneView.duringSceneGui += SceneGUI; Undo.undoRedoPerformed += UndoRedo; }
         private void OnDisable() { EndStroke(); SceneView.duringSceneGui -= SceneGUI; Undo.undoRedoPerformed -= UndoRedo; }
         private void UndoRedo()
         {
@@ -63,7 +63,16 @@ namespace PFE.Vegetation.Editor
             brushEnabled = GUILayout.Toggle(brushEnabled, brushEnabled ? "Pinceau actif" : "Activer le pinceau", "Button", GUILayout.Height(30));
             mode = GUILayout.Toolbar(mode, new[] { "Peindre", "Effacer" });
             radius = EditorGUILayout.Slider("Rayon (metres)", radius, .25f, 12f);
+            EditorGUI.BeginChangeCheck();
             density = EditorGUILayout.Slider("Densite (brins/m2)", density, 1, 150);
+            if(EditorGUI.EndChangeCheck() && layer.FillTerrain != null)
+            {
+                var settings = new SerializedObject(layer);
+                settings.FindProperty("fillDensity").floatValue = density;
+                settings.ApplyModifiedProperties(); layer.Refresh();
+            }
+            if(layer.Coverage != null)
+                EditorGUILayout.HelpBox("Le remplissage automatique utilise cette densité et cet aspect. Le pinceau peut aussi peindre ou effacer sa couverture.",MessageType.None);
             maximumSlope = EditorGUILayout.Slider("Pente maximale", maximumSlope, 0, 60);
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox("Clic gauche + glisser : peindre\nMaj : gomme temporaire\nCtrl+Z / Ctrl+Y : annuler / retablir\nAlt + souris : navigation Unity", MessageType.Info);
@@ -131,6 +140,7 @@ namespace PFE.Vegetation.Editor
                 Undo.IncrementCurrentGroup(); _undoGroup = Undo.GetCurrentGroup();
                 Undo.SetCurrentGroupName(erase ? "Effacer herbe GPU" : "Peindre herbe GPU");
                 Undo.RegisterCompleteObjectUndo(layer.Data, "Herbe GPU");
+                if(layer.Coverage != null) Undo.RegisterCompleteObjectUndo(layer.Coverage, "Couverture herbe GPU");
                 _painting = true; GUIUtility.hotControl = _control;
                 Stamp(terrain, hit.point, erase); e.Use();
             }
@@ -151,6 +161,7 @@ namespace PFE.Vegetation.Editor
             if (!_painting) return;
             _painting = false; GUIUtility.hotControl = 0; Undo.CollapseUndoOperations(_undoGroup);
             if (layer != null && layer.Data != null) AssetDatabase.SaveAssetIfDirty(layer.Data);
+            if (layer != null && layer.Coverage != null) AssetDatabase.SaveAssetIfDirty(layer.Coverage);
         }
         public static PaintedIndirectGrass CreateForTerrain(Terrain terrain)
         {
@@ -197,6 +208,27 @@ namespace PFE.Vegetation.Editor
         public int Stamp(PaintedIndirectGrass layer, Terrain terrain, Vector3 center, float radius, float density, float maxSlope, bool erase, int seed)
         {
             if (layer == null || layer.Data == null || terrain == null) return 0;
+            if(layer.Coverage != null && layer.FillTerrain == terrain)
+            {
+                var mask=layer.Coverage;var maskSize=terrain.terrainData.size;var maskOrigin=terrain.transform.position;
+                int x0=Mathf.Clamp(Mathf.FloorToInt((center.x-radius-maskOrigin.x)/maskSize.x*mask.width),0,mask.width-1);
+                int z0=Mathf.Clamp(Mathf.FloorToInt((center.z-radius-maskOrigin.z)/maskSize.z*mask.height),0,mask.height-1);
+                int x1=Mathf.Clamp(Mathf.CeilToInt((center.x+radius-maskOrigin.x)/maskSize.x*mask.width),0,mask.width-1);
+                int z1=Mathf.Clamp(Mathf.CeilToInt((center.z+radius-maskOrigin.z)/maskSize.z*mask.height),0,mask.height-1);
+                int count=0;
+                for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++)
+                {
+                    float u=x/(float)(mask.width-1),v=z/(float)(mask.height-1);
+                    float dx=maskOrigin.x+u*maskSize.x-center.x,dz=maskOrigin.z+v*maskSize.z-center.z;
+                    float distance=Mathf.Sqrt(dx*dx+dz*dz);if(distance>=radius)continue;
+                    if(!erase && terrain.terrainData.GetSteepness(u,v)>maxSlope)continue;
+                    float edge=Mathf.SmoothStep(0,1,Mathf.InverseLerp(radius*.65f,radius,distance));
+                    var c=mask.GetPixel(x,z);c.r=erase?Mathf.Min(c.r,edge):Mathf.Max(c.r,1-edge);
+                    if(!erase)c.g=1;mask.SetPixel(x,z,c);count++;
+                }
+                if(erase)layer.Data.Erase(layer.transform.InverseTransformPoint(center),radius/Mathf.Max(.001f,layer.transform.lossyScale.x));
+                mask.Apply();EditorUtility.SetDirty(mask);layer.Refresh();Invalidate();return count;
+            }
             if (erase) { int n = layer.Data.Erase(layer.transform.InverseTransformPoint(center), radius / Mathf.Max(.001f, layer.transform.lossyScale.x)); Invalidate(); return n; }
             float spacing = 1f / Mathf.Sqrt(Mathf.Max(1,density));
             if (_cachedData != layer.Data || _version != layer.Data.Version || !Mathf.Approximately(spacing,_spacing) || _matrix != layer.transform.localToWorldMatrix)

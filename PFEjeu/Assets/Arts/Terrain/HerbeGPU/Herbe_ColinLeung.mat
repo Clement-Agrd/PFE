@@ -32,8 +32,8 @@ Material:
     - _AppearanceVersion: 1
     - _BladeHeight: 0.668
     - _BladeWidth: 0.095
-    - _ColorHeightMax: 1.14
-    - _ColorHeightMin: 0.34
+    - _ColorHeightMax: 0.89
+    - _ColorHeightMin: 0.59
     - _ColorVariation: 1
     - _Curvature: 0.657
     - _GrassHeight: 0.16
@@ -49,11 +49,11 @@ Material:
     - _WindCFrequency: 11.7
     - _WindCIntensity: 0.015
     m_Colors:
-    - _BaseColor: {r: 0.42948163, g: 0.6452829, b: 0.38837832, a: 1}
+    - _BaseColor: {r: 0.40085226, g: 0.509434, b: 0.37966666, a: 1}
     - _BoundSize: {r: 1, g: 1, b: 0, a: 1}
-    - _GroundColor: {r: 0.15683591, g: 0.18036532, b: 0.16075748, a: 1}
+    - _GroundColor: {r: 0.21216792, g: 0.29056594, b: 0.22336757, a: 1}
     - _PivotPosWS: {r: 0, g: 0, b: 0, a: 0}
-    - _TallColor: {r: 0.57109076, g: 0.6528301, b: 0.5555214, a: 1}
+    - _TallColor: {r: 0.35309458, g: 0.4490565, b: 0.33128506, a: 1}
     - _WindATiling: {r: 0.1, g: 0.1, b: 0, a: 1}
     - _WindAWrap: {r: 0.5, g: 0.5, b: 0, a: 1}
     - _WindBTiling: {r: 0.37, g: 3, b: 0, a: 1}
