@@ -396,6 +396,9 @@
         },
         {
             "m_Id": "24ddd9c4be204ed38d2bcc8ef8ee228f"
+        },
+        {
+            "m_Id": "baaa4be392f3401da2395788bbcb0f97"
         }
     ],
     "m_GroupDatas": [],
@@ -1328,9 +1331,9 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "93b3b392cffa4e688d1b32f6298c4907"
+                    "m_Id": "baaa4be392f3401da2395788bbcb0f97"
                 },
-                "m_SlotId": 3
+                "m_SlotId": 2
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -2009,6 +2012,34 @@
                     "m_Id": "1c12dc4cf9044889a57539fdaa95f09d"
                 },
                 "m_SlotId": 0
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "93b3b392cffa4e688d1b32f6298c4907"
+                },
+                "m_SlotId": 3
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "baaa4be392f3401da2395788bbcb0f97"
+                },
+                "m_SlotId": 0
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "0854709f9d8d43d3b5512ead017c119d"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "baaa4be392f3401da2395788bbcb0f97"
+                },
+                "m_SlotId": 1
             }
         }
     ],
@@ -16486,4 +16517,126 @@
         "w": 0.0
     },
     "m_LiteralMode": false
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.CustomFunctionNode",
+    "m_ObjectId": "baaa4be392f3401da2395788bbcb0f97",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Pliage au passage du joueur",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": 1630.0,
+            "y": -400.0,
+            "width": 260.0,
+            "height": 260.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "273c2d4855824cde8778fa8689700de1"
+        },
+        {
+            "m_Id": "6cb03ce51a46419d819f3304c4759e5a"
+        },
+        {
+            "m_Id": "4d8c0b4fe76245ae9f426413608ff5ad"
+        }
+    ],
+    "synonyms": [
+        "code",
+        "HLSL"
+    ],
+    "m_Precision": 1,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_SourceType": 0,
+    "m_FunctionName": "PFEGrassInteraction",
+    "m_FunctionSource": "7f2b318f68e186942bab0bfd6781185e",
+    "m_FunctionSourceUsePragmas": false,
+    "m_FunctionBody": "Enter function body here..."
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "273c2d4855824cde8778fa8689700de1",
+    "m_Id": 0,
+    "m_DisplayName": "PositionOS",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "PositionOS",
+    "m_StageCapability": 1,
+    "m_CustomBinding": "",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "6cb03ce51a46419d819f3304c4759e5a",
+    "m_Id": 1,
+    "m_DisplayName": "RestPositionOS",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "RestPositionOS",
+    "m_StageCapability": 1,
+    "m_CustomBinding": "",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "4d8c0b4fe76245ae9f426413608ff5ad",
+    "m_Id": 2,
+    "m_DisplayName": "BentPositionOS",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "BentPositionOS",
+    "m_StageCapability": 1,
+    "m_CustomBinding": "",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
 }

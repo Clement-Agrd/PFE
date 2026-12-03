@@ -581,6 +581,7 @@ GameObject:
   - component: {fileID: 1012452113517853746}
   - component: {fileID: 8155211255134977568}
   - component: {fileID: 8446649927568486815}
+  - component: {fileID: 6244713502313265335}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1509,6 +1510,23 @@ MonoBehaviour:
   - {fileID: 7475338212896042435}
   - {fileID: 7330000000000000001}
   - {fileID: 0}
+--- !u!114 &6244713502313265335
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602151265126596277}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d1554903197af84390736d2ad050c2c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProfessionalTPS.PlayerGrassBender
+  radius: 1.05
+  strength: 1
+  recoveryTime: 0.8
+  trailSpacing: 0.18
+  verticalReach: 0.7
 --- !u!1 &1608951079455722950
 GameObject:
   m_ObjectHideFlags: 0
