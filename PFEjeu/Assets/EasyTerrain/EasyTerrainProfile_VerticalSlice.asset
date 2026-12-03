@@ -183,6 +183,319 @@ MonoBehaviour:
     colorVariation: 0.2
     clumping: 0.5
     clumpScale: 30
+  foliage:
+  - label: Flower_Blue_01
+    prefab: {fileID: 7733339445370539976, guid: eae282ced33b74140b668fb902af6d44, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Blue_01_Detail
+    prefab: {fileID: 4839856578168318102, guid: 48216c3036dc6a645a8b1c6eff5c7f2c, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Blue_02
+    prefab: {fileID: 6853804256271815428, guid: a22de254fda32184784881cbf3b484e1, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Orange
+    prefab: {fileID: 3131909291465887847, guid: de0f9463ada7f44488e1849fdf5e1ef8, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Pink
+    prefab: {fileID: 2080254620369348174, guid: 3f69ce91617ada5408f4e710ccb230eb, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Pink_Detail
+    prefab: {fileID: 8706139252643182039, guid: db719c0f34546ea44ab6c91b82442ea3, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Purple
+    prefab: {fileID: 2977488606555035948, guid: be88ccc41855af94c9a8e89f1658ddf9, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Red
+    prefab: {fileID: 329369609626562540, guid: c91f6136c646d894b86e255f5327a7ce, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Red_Detail
+    prefab: {fileID: 3895918277302063646, guid: eb706418afc19bb4096aa4601a3aa703, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_White
+    prefab: {fileID: 5127406509901702237, guid: 8c7bc13b48e07624cbeab19070eac416, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_White_Detail
+    prefab: {fileID: 1786580743984787912, guid: 4ab8b8cf495794247985686db42b4e63, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Yellow
+    prefab: {fileID: 1793841155696690611, guid: 6cbc1a6123e1a5f42b589f21ac531d94, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_Yellow_Detail
+    prefab: {fileID: 8355460740658280958, guid: 45ea6c3f44d055641849e7822d9527d6, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: Flower_YellowRed
+    prefab: {fileID: 3020180637102020936, guid: 2e5167dccc642314c842bf62085fdd7f, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_Blue
+    prefab: {fileID: 8731784072169870574, guid: eafd13021a73e9140961c184aa34fa00, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_BluePurple
+    prefab: {fileID: 1617985805762025451, guid: 4ad67aa7f76dbf54999adee18caa9059, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_Orange
+    prefab: {fileID: 8410962904435274741, guid: b00dca55598cb7d4a9317537cb0551f4, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_OrangePinkRedPurpleBlue
+    prefab: {fileID: 5684919319715950946, guid: 225185975765e704faab6a0093ff4290, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_Pink
+    prefab: {fileID: 7082894672342302502, guid: 705f55714e37c984b9faf8ad038e2911, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_Purple
+    prefab: {fileID: 5971220078979680206, guid: b7d873a1ec278b9448b81d80554e10ac, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_PurpleRedPink
+    prefab: {fileID: 6513906116521164620, guid: 01a163fcc067de347af07c22d9b5ac81, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_Red
+    prefab: {fileID: 8604909777472160658, guid: 2f6c7c11a938e5d47bbadf7b5d6b0423, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_RedOrange
+    prefab: {fileID: 681654301592259601, guid: a173b161a3d8ac344bf13cbd33b7aeec, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_RedPink
+    prefab: {fileID: 2465042023787121405, guid: ffca0fd656ca87e4e9d6df80df47e038, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_RedPurple
+    prefab: {fileID: 4432624156799450269, guid: 9271bb9f2906db34baeb4f659e22c8d3, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
+  - label: FlowerMeadow_White
+    prefab: {fileID: 3577468017914576831, guid: b2ff11a6d1fff784cad98df357c7c6d3, type: 3}
+    treesPerHectare: 400
+    minSpacing: 1.2
+    heightRange: {x: 0, y: 1000}
+    maxSlope: 40
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0.5
+    scaleRange: {x: 0.7, y: 1.3}
+    colorVariation: 0.2
+    clumping: 0.7
+    clumpScale: 18
   details:
   - label: Herbe A
     useMesh: 1

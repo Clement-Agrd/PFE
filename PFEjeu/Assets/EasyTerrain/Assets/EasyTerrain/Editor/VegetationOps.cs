@@ -56,7 +56,7 @@ namespace EasyTerrain.EditorTools
         public static void ScatterDetails(Terrain terrain, EasyTerrainProfile profile)
         {
             TerrainData data = terrain.terrainData;
-            Undo.RegisterCompleteObjectUndo(data, "Disperser herbe");
+            TerrainUndo.Register(data, "Disperser herbe");
 
             int dw = data.detailWidth, dh = data.detailHeight;
             Vector3 size = data.size, origin = terrain.transform.position;
@@ -129,10 +129,30 @@ namespace EasyTerrain.EditorTools
             }
         }
 
-        public static void ScatterTrees(Terrain terrain, EasyTerrainProfile profile)
+        public static void ScatterTrees(Terrain terrain, EasyTerrainProfile profile) =>
+            Scatter(terrain, profile, profile.trees, profile.foliage, 977, "Disperser arbres");
+
+        /// <summary>Feuillage (buissons, fougères...) : mêmes règles que les arbres, sans toucher aux arbres déjà posés.</summary>
+        public static void ScatterFoliage(Terrain terrain, EasyTerrainProfile profile) =>
+            Scatter(terrain, profile, profile.foliage, profile.trees, 1531, "Disperser feuillage");
+
+        /// <summary>Indices des prototypes d'arbre du terrain qui correspondent à un prefab de la liste.</summary>
+        public static HashSet<int> PrototypeIndices(TerrainData data, List<TreeRule> rules)
+        {
+            var result = new HashSet<int>();
+            if (rules == null) return result;
+            TreePrototype[] protos = data.treePrototypes;
+            for (int i = 0; i < protos.Length; i++)
+                foreach (TreeRule rule in rules)
+                    if (rule != null && rule.prefab != null && protos[i].prefab == rule.prefab) { result.Add(i); break; }
+            return result;
+        }
+
+        // Remplace les instances de "rules" ; celles de "otherRules" (l'autre catégorie) sont conservées.
+        private static void Scatter(Terrain terrain, EasyTerrainProfile profile, List<TreeRule> rules, List<TreeRule> otherRules, int seedMultiplier, string undoName)
         {
             TerrainData data = terrain.terrainData;
-            Undo.RegisterCompleteObjectUndo(data, "Disperser arbres");
+            TerrainUndo.Register(data, undoName);
 
             Vector3 size = data.size, origin = terrain.transform.position;
             float[,,] alpha = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
@@ -141,14 +161,18 @@ namespace EasyTerrain.EditorTools
             var instances = new List<TreeInstance>();
             int ruleNumber = 0;
 
-            foreach (TreeRule rule in profile.trees)
+            HashSet<int> keep = PrototypeIndices(data, otherRules);
+            foreach (TreeInstance existing in data.treeInstances)
+                if (keep.Contains(existing.prototypeIndex)) instances.Add(existing);
+
+            foreach (TreeRule rule in rules)
             {
                 ruleNumber++;
                 if (rule.prefab == null) continue;
 
                 int proto = EnsureTreePrototype(data, rule.prefab);
                 int layerIndex = LayerFactory.IndexOf(data, rule.onlyOnLayer);
-                var rng = new System.Random(profile.seed * 977 + ruleNumber);
+                var rng = new System.Random(profile.seed * seedMultiplier + ruleNumber);
                 int target = Mathf.RoundToInt(rule.treesPerHectare * areaHectares);
                 int maxAttempts = Mathf.Max(target * 6, 1);
                 float spacing = Mathf.Max(rule.minSpacing, 0.1f);
@@ -218,16 +242,23 @@ namespace EasyTerrain.EditorTools
 
         private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
 
-        public static void ClearTrees(Terrain terrain)
+        /// <summary>Efface les arbres (le feuillage de "profile" est conservé) ou, avec onlyFoliage, uniquement le feuillage.</summary>
+        public static void ClearTrees(Terrain terrain, EasyTerrainProfile profile, bool onlyFoliage)
         {
-            Undo.RegisterCompleteObjectUndo(terrain.terrainData, "Effacer arbres");
-            terrain.terrainData.SetTreeInstances(new TreeInstance[0], true);
+            TerrainData data = terrain.terrainData;
+            TerrainUndo.Register(data, onlyFoliage ? "Effacer feuillage" : "Effacer arbres");
+            HashSet<int> foliage = PrototypeIndices(data, profile != null ? profile.foliage : null);
+
+            var kept = new List<TreeInstance>();
+            foreach (TreeInstance t in data.treeInstances)
+                if (foliage.Contains(t.prototypeIndex) != onlyFoliage) kept.Add(t);
+            data.SetTreeInstances(kept.ToArray(), true);
         }
 
         public static void ClearDetails(Terrain terrain)
         {
             TerrainData data = terrain.terrainData;
-            Undo.RegisterCompleteObjectUndo(data, "Effacer herbe");
+            TerrainUndo.Register(data, "Effacer herbe");
             var empty = new int[data.detailHeight, data.detailWidth];
             for (int i = 0; i < data.detailPrototypes.Length; i++)
                 data.SetDetailLayer(0, 0, i, empty);
@@ -266,7 +297,7 @@ namespace EasyTerrain.EditorTools
                         float wz = origin.z + (z0 + j) / (float)(dh - 1) * size.z;
                         float d = Mathf.Sqrt((wx - hitWorld.x) * (wx - hitWorld.x) + (wz - hitWorld.z) * (wz - hitWorld.z)) / radiusMeters;
                         if (d >= 1f) continue;
-                        float f = Mathf.SmoothStep(1f, 0f, d) * strength;
+                        float f = Mathf.Clamp01(Mathf.SmoothStep(1f, 0f, d) * strength * 2.5f);   // x2.5 : chaque case est tirée une seule fois par pas
 
                         if (erase) { if (Random.value < f) cells[j, i] = 0; }
                         else if (Random.value < f) cells[j, i] = Mathf.Max(cells[j, i], Mathf.RoundToInt(rule.density * Random.Range(0.6f, 1f)));
@@ -305,19 +336,22 @@ namespace EasyTerrain.EditorTools
             }
         }
 
-        public static void EraseTrees(Terrain terrain, Vector3 hitWorld, float radiusMeters)
+        /// <summary>Gomme : onlyFoliage = false -> tout sauf le feuillage ; true -> uniquement le feuillage.</summary>
+        public static void EraseTrees(Terrain terrain, Vector3 hitWorld, float radiusMeters, EasyTerrainProfile profile, bool onlyFoliage)
         {
             TerrainData data = terrain.terrainData;
             Vector3 origin = terrain.transform.position, size = data.size;
             TreeInstance[] all = data.treeInstances;
             var kept = new List<TreeInstance>(all.Length);
             float r2 = radiusMeters * radiusMeters;
+            HashSet<int> foliage = PrototypeIndices(data, profile != null ? profile.foliage : null);
 
             foreach (TreeInstance tree in all)
             {
                 float dx = origin.x + tree.position.x * size.x - hitWorld.x;
                 float dz = origin.z + tree.position.z * size.z - hitWorld.z;
-                if (dx * dx + dz * dz > r2) kept.Add(tree);
+                bool inCategory = foliage.Contains(tree.prototypeIndex) == onlyFoliage;
+                if (!inCategory || dx * dx + dz * dz > r2) kept.Add(tree);
             }
             if (kept.Count != all.Length) data.SetTreeInstances(kept.ToArray(), true);
         }

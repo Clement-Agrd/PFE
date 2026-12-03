@@ -8,7 +8,8 @@ namespace EasyTerrain.EditorTools
         Raise, Lower, Smooth, Flatten,
         PaintTexture, Overlay,
         AddGrass, EraseGrass,
-        AddTrees, EraseTrees
+        AddTrees, EraseTrees,
+        AddFoliage, EraseFoliage      // ajoutés en fin d'enum : les valeurs déjà sérialisées ne changent pas
     }
 
     /// <summary>Réglages du pinceau Scene (sérialisés dans la fenêtre : survivent au rechargement de domaine).</summary>
@@ -44,6 +45,7 @@ namespace EasyTerrain.EditorTools
         [Tooltip("Index dans la liste 'trees' / 'details' du profil.")]
         public int treeRuleIndex;
         public int detailRuleIndex;
-        [Range(1, 12)] public int treesPerStroke = 3;
+        public int foliageRuleIndex;
+        [Range(1, 30)] public int treesPerStroke = 3;
     }
 }

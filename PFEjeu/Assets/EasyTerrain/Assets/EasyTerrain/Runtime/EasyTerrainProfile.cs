@@ -86,6 +86,7 @@ namespace EasyTerrain
     /// EasyTerrainProfile
     /// ├── layers  (LayerRule)  -> peinture auto + variantes anti-répétition
     /// ├── trees   (TreeRule)   -> dispersion d'arbres
+    /// ├── foliage (TreeRule)   -> buissons, fougères, plantes (même mécanisme que les arbres, réglages serrés)
     /// └── details (DetailRule) -> herbe / petits objets
     /// </summary>
     [CreateAssetMenu(menuName = "Easy Terrain/Profil", fileName = "EasyTerrainProfile")]
@@ -94,6 +95,8 @@ namespace EasyTerrain
         public int seed = 1;
         public List<LayerRule> layers = new List<LayerRule>();
         public List<TreeRule> trees = new List<TreeRule>();
+        [Tooltip("Buissons, fougères, plantes : posés comme des arbres (LOD, ombres) mais dispersés serrés. Même règle que les arbres.")]
+        public List<TreeRule> foliage = new List<TreeRule>();
         public List<DetailRule> details = new List<DetailRule>();
     }
 }
