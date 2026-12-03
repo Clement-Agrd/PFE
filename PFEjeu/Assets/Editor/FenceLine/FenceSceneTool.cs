@@ -32,6 +32,19 @@ namespace Core.TowerDefense.Fences.EditorTools
                 HandleDelete(path, group, e, repaint);
             }
             DrawHandles(path, terrain, repaint);
+            if (modifier) DrawHint(group, collider);
+        }
+
+        /// <summary>Quand Ctrl est enfoncé, dit pourquoi le clic ne poserait rien (plus d'échec silencieux).</summary>
+        private static void DrawHint(FenceGroup group, TerrainCollider collider)
+        {
+            string problem = group == null ? "Aucun groupe actif : cree-en un (+ Nouveau groupe) ou clique sur « Editer »."
+                : collider == null ? "Aucun Terrain avec TerrainCollider dans la scene : les points se posent uniquement sur un Terrain."
+                : null;
+            if (problem == null) return;
+            Handles.BeginGUI();
+            GUI.Label(new Rect(12f, 12f, 600f, 22f), "Barrieres : " + problem, EditorStyles.helpBox);
+            Handles.EndGUI();
         }
 
         #region Add / insert / delete

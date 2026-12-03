@@ -31,14 +31,26 @@ namespace Core.TowerDefense.Fences.EditorTools
             FenceEditState.ClampSelection();
         }
 
-        private void OnSceneGUI() =>
+        private void OnSceneGUI()
+        {
+            // Le terrain est mis en cache à l'OnEnable : s'il n'était pas encore actif à ce moment (chargement de scène,
+            // rechargement de domaine), Ctrl+clic ne faisait rien en silence. On le re-cherche tant qu'il manque.
+            if (_terrain == null || _terrainCollider == null)
+            {
+                _terrain = Terrain.activeTerrain;
+                _terrainCollider = _terrain != null ? _terrain.GetComponent<TerrainCollider>() : null;
+            }
             FenceSceneTool.OnSceneGUI((FenceLinePath)target, _terrain, _terrainCollider, Repaint);
+        }
         #endregion
 
         #region Inspector
         public override void OnInspectorGUI()
         {
             var path = (FenceLinePath)target;
+            // L'état d'édition est statique : s'il pointe vers un autre FenceLinePath (inspecteur verrouillé, plusieurs chemins,
+            // rechargement de domaine), son index de groupe ne correspond pas à ce chemin. On le re-cible avant de dessiner.
+            if (!FenceEditState.IsActive(path)) FenceEditState.Select(path, 0, -1);
             FenceEditState.ClampSelection();
             serializedObject.Update();
 
@@ -81,8 +93,15 @@ namespace Core.TowerDefense.Fences.EditorTools
             if (group == null) { EditorGUILayout.HelpBox("Aucun groupe : cree-en un avec « + Nouveau groupe ».", MessageType.Info); return; }
 
             EditorGUILayout.LabelField($"Groupe actif : {group.Name}", EditorStyles.boldLabel);
-            var el = serializedObject.FindProperty("groups").GetArrayElementAtIndex(FenceEditState.Group);
-            DrawGroupSettings(el);
+            // GetArrayElementAtIndex renvoie null si l'index sort du tableau sérialisé (sélection périmée après suppression,
+            // undo, changement de cible...) : on ne dessine alors pas les réglages au lieu de planter l'inspecteur.
+            var groupsProp = serializedObject.FindProperty("groups");
+            int groupIndex = FenceEditState.Group;
+            var el = groupsProp != null && groupIndex >= 0 && groupIndex < groupsProp.arraySize
+                ? groupsProp.GetArrayElementAtIndex(groupIndex)
+                : null;
+            if (el != null) DrawGroupSettings(el);
+            else EditorGUILayout.HelpBox("Sélection de groupe périmée : clique sur « Editer » pour resélectionner un groupe.", MessageType.Warning);
             DrawEstimate(group);
             EditorGUILayout.Space();
             DrawPoints(path, group);
