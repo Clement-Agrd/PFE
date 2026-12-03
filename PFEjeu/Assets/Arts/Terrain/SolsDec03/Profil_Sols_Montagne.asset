@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79c9589d6e462e74c9ad9917618f0cb1, type: 3}
+  m_Name: Profil_Sols_Montagne
+  m_EditorClassIdentifier: Assembly-CSharp::EasyTerrain.EasyTerrainProfile
+  seed: 603
+  layers:
+  - label: Herbe sauge
+    layer: {fileID: 8574412962073106934, guid: 01f8d2f52cbd66447bc8f495347940f2, type: 2}
+    weight: 1
+    heightRange: {x: 0, y: 1000}
+    heightFalloff: 8
+    slopeRange: {x: 0, y: 23}
+    slopeFalloff: 12
+    noiseScale: 35
+    noiseAmount: 0.1
+    breakRepetition: 0
+    variantLayer: {fileID: 0}
+    variantTileScale: 0.37
+    breakupNoiseScale: 14
+    breakupAmount: 0.5
+    breakupSharpness: 0.5
+  - label: Sol forestier
+    layer: {fileID: 8574412962073106934, guid: ae998d14d14f089498fb9e4af398ecce, type: 2}
+    weight: 0.25
+    heightRange: {x: 0, y: 1000}
+    heightFalloff: 8
+    slopeRange: {x: 0, y: 32}
+    slopeFalloff: 9
+    noiseScale: 35
+    noiseAmount: 0.35
+    breakRepetition: 0
+    variantLayer: {fileID: 0}
+    variantTileScale: 0.37
+    breakupNoiseScale: 14
+    breakupAmount: 0.5
+    breakupSharpness: 0.5
+  - label: Montagne roche 02
+    layer: {fileID: 8574412962073106934, guid: 2fc47e68e2ef0f64cbd68a59f71956b6, type: 2}
+    weight: 1
+    heightRange: {x: 0, y: 1000}
+    heightFalloff: 8
+    slopeRange: {x: 30, y: 90}
+    slopeFalloff: 12
+    noiseScale: 32
+    noiseAmount: 0.55
+    breakRepetition: 0
+    variantLayer: {fileID: 0}
+    variantTileScale: 0.37
+    breakupNoiseScale: 14
+    breakupAmount: 0.5
+    breakupSharpness: 0.5
+  - label: Parois roche 04
+    layer: {fileID: 8574412962073106934, guid: 4de2dcbae8faf4548b7fe05b772cdd2c, type: 2}
+    weight: 1
+    heightRange: {x: 0, y: 1000}
+    heightFalloff: 8
+    slopeRange: {x: 40, y: 90}
+    slopeFalloff: 15
+    noiseScale: 47
+    noiseAmount: 0.65
+    breakRepetition: 0
+    variantLayer: {fileID: 0}
+    variantTileScale: 0.37
+    breakupNoiseScale: 14
+    breakupAmount: 0.5
+    breakupSharpness: 0.5
+  trees: []
+  details: []
