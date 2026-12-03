@@ -136,6 +136,9 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
 
             CBUFFER_END
 
+            sampler2D _GrassCoverage;
+            float4 _GrassCoverageWorld;
+            float _UseGrassCoverage, _EdgeHeightScale;
             sampler2D _GrassBendingRT;
             sampler2D _BaseColorTexture;
 
@@ -175,7 +178,13 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
                     dot(perGrassPivotPosWS.xz,float2(39.346,11.135)),
                     dot(perGrassPivotPosWS.xz,float2(73.156,52.235)))) * 43758.5453);
                 float perGrassHeight = _BladeHeight * lerp(1-_HeightVariation,1+_HeightVariation,seed.x);
+                float2 coverageUV = (perGrassPivotPosWS.xz-_GrassCoverageWorld.xy)*_GrassCoverageWorld.zw;
+                float edge = tex2Dlod(_GrassCoverage,float4(coverageUV,0,0)).r;
+                float inside = step(0,coverageUV.x)*step(0,coverageUV.y)*step(coverageUV.x,1)*step(coverageUV.y,1);
+                float edgeScale = lerp(1,lerp(_EdgeHeightScale,1,smoothstep(0,1,edge))*step(.025,edge)*inside,_UseGrassCoverage);
+                perGrassHeight *= edgeScale;
                 float bladeWidth = _BladeWidth * lerp(1-_WidthVariation,1+_WidthVariation,seed.y);
+                bladeWidth *= sqrt(edgeScale);
                 float3 viewWS = GetWorldSpaceViewDir(perGrassPivotPosWS);
                 float ViewWSLength = max(.001,length(viewWS));
                 float3 viewDirection = viewWS / ViewWSLength;
@@ -193,7 +202,7 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
                 float angle = seed.z * 6.2831853;
                 float3 curveDirection = float3(cos(angle),0,sin(angle));
                 float taper = pow(saturate(1-t),.8);
-                float farWidth = min(_BladeWidth*.35,ViewWSLength*.0008);
+                float farWidth = min(_BladeWidth*.35,ViewWSLength*.0008)*sqrt(edgeScale);
                 float3 positionOS = growthAxis * (t * perGrassHeight * topScale);
                 positionOS += curveDirection * (_Curvature * perGrassHeight * t*t * topScale);
                 positionOS += side * IN.positionOS.x * (bladeWidth+farWidth) * taper * lerp(1,.6,overhead);
@@ -204,7 +213,7 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
                 wind += (sin(_Time.y * _WindAFrequency + perGrassPivotPosWS.x * _WindATiling.x + perGrassPivotPosWS.z * _WindATiling.y)*_WindAWrap.x+_WindAWrap.y) * _WindAIntensity; //windA
                 wind += (sin(_Time.y * _WindBFrequency + perGrassPivotPosWS.x * _WindBTiling.x + perGrassPivotPosWS.z * _WindBTiling.y)*_WindBWrap.x+_WindBWrap.y) * _WindBIntensity; //windB
                 wind += (sin(_Time.y * _WindCFrequency + perGrassPivotPosWS.x * _WindCTiling.x + perGrassPivotPosWS.z * _WindCTiling.y)*_WindCWrap.x+_WindCWrap.y) * _WindCIntensity; //windC
-                wind *= IN.positionOS.y * IN.positionOS.y * topScale; //wind only affect top region, don't affect root region
+                wind *= IN.positionOS.y * IN.positionOS.y * topScale * edgeScale; //wind only affect top region, don't affect root region
                 float3 windOffset = side * wind; //swing using billboard left right direction
                 positionWS.xyz += windOffset;
                 PFE_BendPaintedGrass(positionWS, perGrassPivotPosWS, IN.positionOS.y);

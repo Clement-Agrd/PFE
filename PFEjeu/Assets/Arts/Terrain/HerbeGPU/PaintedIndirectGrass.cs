@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace PFE.Vegetation
 {
     [ExecuteAlways, DisallowMultipleComponent]
-    public sealed class PaintedIndirectGrass : MonoBehaviour
+    public sealed partial class PaintedIndirectGrass : MonoBehaviour
     {
         [SerializeField] private IndirectGrassPaintData paintData;
         [SerializeField] private Material grassMaterial;
@@ -17,6 +17,7 @@ namespace PFE.Vegetation
         {
             public readonly List<Vector3> positions = new List<Vector3>();
             public Bounds bounds;
+            public int count;
             public GraphicsBuffer roots, visible, arguments;
             public MaterialPropertyBlock properties;
             public void Release() { roots?.Release(); visible?.Release(); arguments?.Release(); }
@@ -57,7 +58,7 @@ namespace PFE.Vegetation
             _version = paintData != null ? paintData.Version : 0;
             if (paintData == null || grassMaterial == null || cullingShader == null) { Status = "Assigner dessin, materiau et culling."; return; }
             if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) { Status = "GPU compute/instancing non supporte."; return; }
-            if (paintData.Count == 0) { Status = "Couche vide : peindre dans la vue Scene."; return; }
+            if (paintData.Count == 0 && fillTerrain == null) { Status = "Couche vide : peindre dans la vue Scene."; return; }
             if (_culling == null) { _culling = Instantiate(cullingShader); _culling.hideFlags = HideFlags.HideAndDontSave; }
             _kernel = _culling.FindKernel("CullGrass");
             if (_blade == null) _blade = new Mesh { name = "ColinLeung grass triangle", hideFlags = HideFlags.HideAndDontSave };
@@ -78,7 +79,7 @@ namespace PFE.Vegetation
             }
             foreach (var cell in _cells)
             {
-                int count = cell.positions.Count;
+                int count = cell.positions.Count; cell.count = count;
                 cell.roots = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, 12); cell.roots.SetData(cell.positions);
                 cell.visible = new GraphicsBuffer(GraphicsBuffer.Target.Append, count, 4);
                 cell.arguments = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments, 1, GraphicsBuffer.IndirectDrawIndexedArgs.size);
@@ -98,6 +99,7 @@ namespace PFE.Vegetation
             if (_culling == null || _blade == null || grassMaterial == null) return;
             GeometryUtility.CalculateFrustumPlanes(camera, _planes);
             for (int i = 0; i < 6; i++) _planeVectors[i] = new Vector4(_planes[i].normal.x, _planes[i].normal.y, _planes[i].normal.z, _planes[i].distance);
+            StreamTerrain(camera);
             float margin = Mathf.Max(1f, grassMaterial.GetFloat("_BladeHeight") *
                 (1+grassMaterial.GetFloat("_HeightVariation")) * (1+grassMaterial.GetFloat("_Curvature")) + .5f);
             _culling.SetMatrix(MatrixId, transform.localToWorldMatrix); _culling.SetVectorArray(PlanesId, _planeVectors);
@@ -110,17 +112,17 @@ namespace PFE.Vegetation
                 var bounds = new Bounds(matrix.MultiplyPoint3x4(cell.bounds.center), worldExt * 2f); bounds.Expand(margin * 2);
                 if (!GeometryUtility.TestPlanesAABB(_planes, bounds) || bounds.SqrDistance(camera.transform.position) > drawDistance * drawDistance) continue;
                 cell.visible.SetCounterValue(0);
-                _culling.SetBuffer(_kernel, RootsId, cell.roots); _culling.SetBuffer(_kernel, VisibleId, cell.visible); _culling.SetInt(CountId, cell.positions.Count);
-                _culling.Dispatch(_kernel, Mathf.CeilToInt(cell.positions.Count / 64f), 1, 1);
+                _culling.SetBuffer(_kernel, RootsId, cell.roots); _culling.SetBuffer(_kernel, VisibleId, cell.visible); _culling.SetInt(CountId, cell.count);
+                _culling.Dispatch(_kernel, Mathf.CeilToInt(cell.count / 64f), 1, 1);
                 GraphicsBuffer.CopyCount(cell.visible, cell.arguments, InstanceCountOffset);
-                cell.properties.SetMatrix(MatrixId, matrix);
+                cell.properties.SetMatrix(MatrixId, matrix); SetCoverage(cell.properties);
                 var parameters = new RenderParams(grassMaterial) { worldBounds = bounds, matProps = cell.properties, camera = camera,
                     layer = gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
                 Graphics.RenderMeshIndirect(parameters, _blade, cell.arguments);
             }
         }
         private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
-        private void ReleaseCells() { foreach (var cell in _cells) cell.Release(); _cells.Clear(); }
+        private void ReleaseCells() { foreach (var cell in _cells) cell.Release(); _cells.Clear(); ResetTerrainFill(); }
         private void Release()
         {
             ReleaseCells();
