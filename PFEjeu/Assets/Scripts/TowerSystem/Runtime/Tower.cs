@@ -191,8 +191,25 @@ public class Tower : MonoBehaviour
         // Le point de tir DOIT être un enfant du modèle nommé exactement "FirePoint",
         // sinon les tirs échoueront silencieusement (firePoint restera null).
         firePoint = currentModel.transform.Find("FirePoint");
+        FitModelCollider();
     }
     
+    // Keep the physical body aligned with the visible model after each upgrade.
+    private void FitModelCollider()
+    {
+        var body = GetComponent<BoxCollider>();
+        if (body == null || body.isTrigger || currentModel == null) return;
+        float bottom = float.PositiveInfinity, top = float.NegativeInfinity;
+        foreach (var renderer in currentModel.GetComponentsInChildren<MeshRenderer>())
+        {
+            var bounds = renderer.bounds;
+            bottom = Mathf.Min(bottom, transform.InverseTransformPoint(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z)).y);
+            top = Mathf.Max(top, transform.InverseTransformPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z)).y);
+        }
+        if (float.IsInfinity(bottom) || top - bottom < .001f) return;
+        var size = body.size; size.y = top - bottom; body.size = size;
+        var center = body.center; center.y = (top + bottom) * .5f; body.center = center;
+    }
     // Dessine la portée de détection dans l'éditeur (visible quand la tour est sélectionnée).
     private void OnDrawGizmosSelected()
     {

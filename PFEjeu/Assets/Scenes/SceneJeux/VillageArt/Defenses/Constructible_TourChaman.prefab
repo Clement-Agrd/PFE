@@ -170,6 +170,8 @@ MonoBehaviour:
   definition: {fileID: 11400000, guid: 12b4e373a12de6f4b811723411664e4a, type: 2}
   currentLevel: 1
   visualRoot: {fileID: 0}
+  fitColliderToVisual: 0
+  useMeshColliders: 0
   _currentVisual: {fileID: 0}
 --- !u!114 &963725746958376913
 MonoBehaviour:
@@ -211,7 +213,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.2, y: 5.6, z: 3.2}
+  m_Size: {x: 6.4, y: 5.6, z: 6.4}
   m_Center: {x: 0, y: 2.8, z: 0}
 --- !u!114 &7020695955806796461
 MonoBehaviour:

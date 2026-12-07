@@ -27,6 +27,7 @@ namespace Core.TowerDefense
         private readonly Dictionary<Building, DefenseBuildSlot> _defenseSlots = new();
         private readonly Dictionary<DefenseBuildingDefinition, Core.PauseMenu.PauseButton> _choices = new();
         private DefenseBuildingDefinition _selection;
+        private ProfessionalTPS.ThirdPersonCamera _constructionCamera;
         private Button _confirm;
         private DefenseConstructionPreview _preview;
         public bool CanBuildNow=>trainingMode||(spawner!=null&&!spawner.IsWaveActive&&!spawner.IsDefeated);
@@ -62,6 +63,12 @@ namespace Core.TowerDefense
             if (_slot != slot) _selection = null;
             _slot = slot;
             _canvas.SetActive(true);
+            if (villageView == null || !villageView.IsInVillageView)
+            {
+                if (_constructionCamera == null && Camera.main != null)
+                    _constructionCamera = Camera.main.GetComponent<ProfessionalTPS.ThirdPersonCamera>();
+                if (_constructionCamera != null) _constructionCamera.SetConstructionView(true);
+            }
             Core.UiNavigationScope.Register(_canvas.transform,Close,this,()=>IsOpen);
             Select(_selection);
             PositionCard();
@@ -75,6 +82,7 @@ namespace Core.TowerDefense
         }
         public void Close()
         {
+            if (_constructionCamera != null) _constructionCamera.SetConstructionView(false);
             if(_canvas!=null)_canvas.SetActive(false);
             if (village != null && village.HdvInventory != null)
                 village.HdvInventory.OnChanged -= RefreshSelection;

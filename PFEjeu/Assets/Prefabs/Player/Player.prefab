@@ -18773,6 +18773,8 @@ MonoBehaviour:
   distance: 4.2
   shoulderOffset: {x: 0.55, y: 0.15, z: 0}
   normalFov: 60
+  constructionDistance: 8
+  constructionFov: 70
   aimDistance: 3
   aimShoulderOffset: {x: 0.75, y: 0.2, z: 0}
   aimFov: 52

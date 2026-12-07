@@ -11,7 +11,8 @@ GameObject:
   - component: {fileID: 4754202704694503148}
   - component: {fileID: 6978828181542317469}
   - component: {fileID: 7397375787951942441}
-  m_Layer: 2
+  - component: {fileID: 5855287518136272753}
+  m_Layer: 0
   m_Name: Socle_Terre_Arrondi
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -90,3 +91,25 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!64 &5855287518136272753
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1857266539649630893}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4300000, guid: 96e6832dda74bef479214aa30191e419, type: 2}
