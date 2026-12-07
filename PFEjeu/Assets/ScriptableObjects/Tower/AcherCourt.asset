@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: AcherCourt
   m_EditorClassIdentifier: Assembly-CSharp::SOTower
   towerName: "Tour \xE0 arc court"
-  detectionRange: 11
+  detectionRange: 22
   armorPenetration: 0
   impactRadius: 0
   impactPrefab: {fileID: 0}

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ChamanBase
   m_EditorClassIdentifier: Assembly-CSharp::SOTower
   towerName: Tour de magie
-  detectionRange: 15
+  detectionRange: 30
   armorPenetration: 0
   impactRadius: 0
   impactPrefab: {fileID: 0}

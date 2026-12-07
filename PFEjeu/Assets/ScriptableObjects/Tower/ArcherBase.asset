@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ArcherBase
   m_EditorClassIdentifier: Assembly-CSharp::SOTower
   towerName: "Tour d\u2019archer"
-  detectionRange: 15
+  detectionRange: 30
   armorPenetration: 0
   impactRadius: 0
   impactPrefab: {fileID: 0}

@@ -27,6 +27,18 @@ namespace PFE.Vegetation
         public Texture2D Coverage => terrainCoverage;
         public Terrain FillTerrain => fillTerrain;
 
+        private void SetCullingCoverage()
+        {
+            bool enabled = fillTerrain && terrainCoverage;
+            _culling.SetInt("_UseGrassCoverage", enabled ? 1 : 0);
+            _culling.SetTexture(_kernel, CoverageId, enabled ? terrainCoverage : Texture2D.whiteTexture);
+            if (enabled)
+            {
+                var p=fillTerrain.transform.position; var size=fillTerrain.terrainData.size;
+                _culling.SetVector(CoverageWorldId,new Vector4(p.x,p.z,1/size.x,1/size.z));
+            }
+        }
+
         private void ResetTerrainFill()
         {
             _terrainCells.Clear(); _cellUse.Clear(); _coveragePixels = null; _terrainHeights = null;
@@ -63,8 +75,13 @@ namespace PFE.Vegetation
         {
             float x=Mathf.Clamp01(u)*(_heightResolution-1),z=Mathf.Clamp01(v)*(_heightResolution-1);
             int x0=(int)x,z0=(int)z,x1=Mathf.Min(x0+1,_heightResolution-1),z1=Mathf.Min(z0+1,_heightResolution-1);
-            return Mathf.Lerp(Mathf.Lerp(_terrainHeights[z0,x0],_terrainHeights[z0,x1],x-x0),
-                Mathf.Lerp(_terrainHeights[z1,x0],_terrainHeights[z1,x1],x-x0),z-z0)*_terrainSize.y+_terrainOrigin.y;
+            // Match the Terrain triangles (00 to 11 diagonal), rather than bilinear
+            // interpolation which can leave roots above the rendered slope.
+            float fx=x-x0,fz=z-z0;
+            float a=_terrainHeights[z0,x0],b=_terrainHeights[z0,x1];
+            float c=_terrainHeights[z1,x0],d=_terrainHeights[z1,x1];
+            float height=fx>fz?a+(b-a)*fx+(d-b)*fz:a+(d-c)*fx+(c-a)*fz;
+            return height*_terrainSize.y+_terrainOrigin.y;
         }
         private void StreamTerrain(Camera camera)
         {
@@ -124,8 +141,7 @@ namespace PFE.Vegetation
             cell.count=cell.positions.Count;
             cell.roots=new GraphicsBuffer(GraphicsBuffer.Target.Structured,cell.count,12);cell.roots.SetData(cell.positions);
             cell.visible=new GraphicsBuffer(GraphicsBuffer.Target.Append,cell.count,4);
-            cell.arguments=new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments,1,GraphicsBuffer.IndirectDrawIndexedArgs.size);
-            cell.arguments.SetData(new[]{new GraphicsBuffer.IndirectDrawIndexedArgs{indexCountPerInstance=_blade.GetIndexCount(0),instanceCount=0}});
+            InitializeArguments(cell);
             cell.properties=new MaterialPropertyBlock();cell.properties.SetBuffer(RootsId,cell.roots);cell.properties.SetBuffer(VisibleId,cell.visible);
             cell.positions.Clear();cell.positions.TrimExcess();
             _terrainCells[key]=cell;_cells.Add(cell);LoadedTerrainBlades+=cell.count;

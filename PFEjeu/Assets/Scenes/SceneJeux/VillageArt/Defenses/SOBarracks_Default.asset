@@ -16,7 +16,7 @@ MonoBehaviour:
   soldierPrefab: {fileID: 7582639430425303973, guid: a878a0ed70b17354fad1689bb1ef27f9, type: 3}
   flagPrefab: {fileID: 100100000, guid: 13a3b24c4edb49dc8dd4e5c6463e7d11, type: 3}
   flagPreviewPrefab: {fileID: 100100000, guid: 9955d65aa9b04eef85338309a4c2f351, type: 3}
-  flagPlacementRange: 12
+  flagPlacementRange: 24
   campRadius: 1.5
   defaultFlagOffset: {x: 0, y: 0, z: 6}
   minLevel: 1

@@ -15,6 +15,10 @@ namespace Core.Village
         private readonly System.Collections.Generic.Dictionary<Building,Core.PauseMenu.PauseButton> _buildingMarkers=new();
         private void Start()
         {
+            // Slots can be removed while dressing the defense area.
+            slots = slots == null
+                ? System.Array.Empty<Core.TowerDefense.DefenseBuildSlot>()
+                : System.Array.FindAll(slots, slot => slot != null);
             _canvas=new GameObject("VillageMapNavigation",typeof(RectTransform),typeof(Canvas),typeof(UnityEngine.UI.CanvasScaler),typeof(UnityEngine.UI.GraphicRaycaster));
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(_canvas,gameObject.scene);_canvas.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;_canvas.GetComponent<Canvas>().sortingOrder=190;
             var scale=_canvas.GetComponent<UnityEngine.UI.CanvasScaler>();scale.uiScaleMode=UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;scale.referenceResolution=new Vector2(1920,1080);scale.matchWidthOrHeight=.5f;

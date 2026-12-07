@@ -13,14 +13,18 @@ namespace PFE.Vegetation
         [SerializeField] private ComputeShader cullingShader;
         [SerializeField, Range(10, 200)] private float drawDistance = 70;
         [SerializeField, Range(4, 32)] private float cellSize = 12;
+        [Header("Détail à distance")]
+        [SerializeField, Min(1)] private float fullDensityDistance = 18;
+        [SerializeField, Range(.05f, 1)] private float distantDensity = .25f;
+        [SerializeField, Min(1)] private float simplifyDistance = 22;
         private sealed class Cell
         {
             public readonly List<Vector3> positions = new List<Vector3>();
             public Bounds bounds;
             public int count;
-            public GraphicsBuffer roots, visible, arguments;
+            public GraphicsBuffer roots, visible, arguments, lodArguments;
             public MaterialPropertyBlock properties;
-            public void Release() { roots?.Release(); visible?.Release(); arguments?.Release(); }
+            public void Release() { roots?.Release(); visible?.Release(); arguments?.Release(); lodArguments?.Release(); }
         }
         private readonly List<Cell> _cells = new List<Cell>();
         private readonly Plane[] _planes = new Plane[6];
@@ -28,6 +32,7 @@ namespace PFE.Vegetation
         private int _version = -1;
         private double _nextRefresh;
         private Mesh _blade;
+        private Mesh _distantBlade;
         private ComputeShader _culling;
         private int _kernel;
         private static readonly int RootsId = Shader.PropertyToID("_AllInstancesTransformBuffer");
@@ -38,6 +43,7 @@ namespace PFE.Vegetation
         private static readonly int CameraId = Shader.PropertyToID("_CullCamera");
         private static readonly int DistanceId = Shader.PropertyToID("_MaxDistance");
         private static readonly int MarginId = Shader.PropertyToID("_CullMargin");
+        private static readonly int DensityLodId = Shader.PropertyToID("_DensityLOD");
         // Unity 6 indexed indirect layout: index count (uint), then instance count (uint).
         private const int InstanceCountOffset = sizeof(uint);
         public IndirectGrassPaintData Data => paintData;
@@ -46,11 +52,15 @@ namespace PFE.Vegetation
         public int CellCount => _cells.Count;
         public string Status { get; private set; }
 
-        private void OnEnable() { _version = -1; RenderPipelineManager.beginCameraRendering += RenderCamera; }
-        private void OnDisable() { RenderPipelineManager.beginCameraRendering -= RenderCamera; Release(); }
+        private void OnEnable() { _version = -1; RenderPipelineManager.beginCameraRendering += RenderCamera; TerrainCallbacks.heightmapChanged += TerrainHeightChanged; }
+        private void OnDisable() { RenderPipelineManager.beginCameraRendering -= RenderCamera; TerrainCallbacks.heightmapChanged -= TerrainHeightChanged; Release(); }
         private void OnDestroy() => Release();
         private void OnValidate() { _version = -1; _nextRefresh = 0; }
         public void Refresh() { _version = -1; _nextRefresh = 0; }
+        private void TerrainHeightChanged(Terrain terrain, RectInt region, bool synced)
+        {
+            if (terrain == fillTerrain) Refresh();
+        }
 
         private void Rebuild()
         {
@@ -61,18 +71,23 @@ namespace PFE.Vegetation
             if (paintData.Count == 0 && fillTerrain == null) { Status = "Couche vide : peindre dans la vue Scene."; return; }
             if (_culling == null) { _culling = Instantiate(cullingShader); _culling.hideFlags = HideFlags.HideAndDontSave; }
             _kernel = _culling.FindKernel("CullGrass");
-            if (_blade == null) _blade = new Mesh { name = "ColinLeung grass triangle", hideFlags = HideFlags.HideAndDontSave };
-            const int segments = 4;
-            var vertices = new Vector3[(segments+1)*2];
-            var indices = new int[segments*6];
-            for(int i=0;i<=segments;i++)
-            { vertices[i*2]=new Vector3(-.5f,i/(float)segments,0);vertices[i*2+1]=new Vector3(.5f,i/(float)segments,0); }
-            for(int i=0;i<segments;i++)
-            { int k=i*6,v=i*2;indices[k]=v;indices[k+1]=v+2;indices[k+2]=v+1;indices[k+3]=v+1;indices[k+4]=v+2;indices[k+5]=v+3; }
-            _blade.vertices=vertices;_blade.triangles=indices;_blade.RecalculateBounds();
+            if (_blade == null) _blade = CreateBlade(4);
+            if (_distantBlade == null) _distantBlade = CreateBlade(2);
+            PrepareTerrainFill();
             var groups = new Dictionary<Vector2Int, Cell>();
-            foreach (Vector3 p in paintData.Roots)
+            var localToWorld = transform.localToWorldMatrix;
+            var worldToLocal = transform.worldToLocalMatrix;
+            foreach (Vector3 paintedRoot in paintData.Roots)
             {
+                Vector3 p = paintedRoot;
+                // Painted terrain roots must follow later sculpting, just like streamed roots.
+                if (_terrainHeights != null)
+                {
+                    var world = localToWorld.MultiplyPoint3x4(p);
+                    float u = (world.x-_terrainOrigin.x)/_terrainSize.x, v = (world.z-_terrainOrigin.z)/_terrainSize.z;
+                    if (u >= 0 && u <= 1 && v >= 0 && v <= 1)
+                    { world.y = TerrainHeight(u,v); p = worldToLocal.MultiplyPoint3x4(world); }
+                }
                 var key = new Vector2Int(Mathf.FloorToInt(p.x / cellSize), Mathf.FloorToInt(p.z / cellSize));
                 if (!groups.TryGetValue(key, out var cell)) { cell = new Cell { bounds = new Bounds(p, Vector3.zero) }; groups.Add(key, cell); _cells.Add(cell); }
                 cell.positions.Add(p); cell.bounds.Encapsulate(p);
@@ -82,11 +97,29 @@ namespace PFE.Vegetation
                 int count = cell.positions.Count; cell.count = count;
                 cell.roots = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, 12); cell.roots.SetData(cell.positions);
                 cell.visible = new GraphicsBuffer(GraphicsBuffer.Target.Append, count, 4);
-                cell.arguments = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments, 1, GraphicsBuffer.IndirectDrawIndexedArgs.size);
-                cell.arguments.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { indexCountPerInstance = _blade.GetIndexCount(0), instanceCount = 0 } });
+                InitializeArguments(cell);
                 cell.properties = new MaterialPropertyBlock(); cell.properties.SetBuffer(RootsId, cell.roots); cell.properties.SetBuffer(VisibleId, cell.visible);
             }
             Status = paintData.Count + " brins · " + _cells.Count + " cellules";
+        }
+
+        private static Mesh CreateBlade(int segments)
+        {
+            var mesh = new Mesh { name = "Grass blade " + segments + " segments", hideFlags = HideFlags.HideAndDontSave };
+            var vertices = new Vector3[(segments+1)*2]; var indices = new int[segments*6];
+            for(int i=0;i<=segments;i++)
+            { vertices[i*2]=new Vector3(-.5f,i/(float)segments,0); vertices[i*2+1]=new Vector3(.5f,i/(float)segments,0); }
+            for(int i=0;i<segments;i++)
+            { int k=i*6,v=i*2;indices[k]=v;indices[k+1]=v+2;indices[k+2]=v+1;indices[k+3]=v+1;indices[k+4]=v+2;indices[k+5]=v+3; }
+            mesh.vertices=vertices; mesh.triangles=indices; mesh.RecalculateBounds(); return mesh;
+        }
+
+        private void InitializeArguments(Cell cell)
+        {
+            cell.arguments = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments,1,GraphicsBuffer.IndirectDrawIndexedArgs.size);
+            cell.lodArguments = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments,1,GraphicsBuffer.IndirectDrawIndexedArgs.size);
+            cell.arguments.SetData(new[]{new GraphicsBuffer.IndirectDrawIndexedArgs{indexCountPerInstance=_blade.GetIndexCount(0)}});
+            cell.lodArguments.SetData(new[]{new GraphicsBuffer.IndirectDrawIndexedArgs{indexCountPerInstance=_distantBlade.GetIndexCount(0)}});
         }
 
         private void RenderCamera(ScriptableRenderContext context, Camera camera)
@@ -104,6 +137,8 @@ namespace PFE.Vegetation
                 (1+grassMaterial.GetFloat("_HeightVariation")) * (1+grassMaterial.GetFloat("_Curvature")) + .5f);
             _culling.SetMatrix(MatrixId, transform.localToWorldMatrix); _culling.SetVectorArray(PlanesId, _planeVectors);
             _culling.SetVector(CameraId, camera.transform.position); _culling.SetFloat(DistanceId, drawDistance); _culling.SetFloat(MarginId, margin);
+            _culling.SetVector(DensityLodId,new Vector4(Mathf.Min(fullDensityDistance,drawDistance*.8f),drawDistance,distantDensity,0));
+            SetCullingCoverage();
             var matrix = transform.localToWorldMatrix;
             foreach (var cell in _cells)
             {
@@ -114,11 +149,13 @@ namespace PFE.Vegetation
                 cell.visible.SetCounterValue(0);
                 _culling.SetBuffer(_kernel, RootsId, cell.roots); _culling.SetBuffer(_kernel, VisibleId, cell.visible); _culling.SetInt(CountId, cell.count);
                 _culling.Dispatch(_kernel, Mathf.CeilToInt(cell.count / 64f), 1, 1);
-                GraphicsBuffer.CopyCount(cell.visible, cell.arguments, InstanceCountOffset);
+                bool distant = Vector3.Distance(camera.transform.position,bounds.center) > simplifyDistance;
+                var arguments = distant ? cell.lodArguments : cell.arguments;
+                GraphicsBuffer.CopyCount(cell.visible, arguments, InstanceCountOffset);
                 cell.properties.SetMatrix(MatrixId, matrix); SetCoverage(cell.properties);
                 var parameters = new RenderParams(grassMaterial) { worldBounds = bounds, matProps = cell.properties, camera = camera,
                     layer = gameObject.layer, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
-                Graphics.RenderMeshIndirect(parameters, _blade, cell.arguments);
+                Graphics.RenderMeshIndirect(parameters, distant ? _distantBlade : _blade, arguments);
             }
         }
         private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
@@ -127,8 +164,9 @@ namespace PFE.Vegetation
         {
             ReleaseCells();
             if (_blade != null) { if (Application.isPlaying) Destroy(_blade); else DestroyImmediate(_blade); }
+            if (_distantBlade != null) { if (Application.isPlaying) Destroy(_distantBlade); else DestroyImmediate(_distantBlade); }
             if (_culling != null) { if (Application.isPlaying) Destroy(_culling); else DestroyImmediate(_culling); }
-            _blade = null; _culling = null;
+            _blade = null; _distantBlade = null; _culling = null;
         }
     }
 }
