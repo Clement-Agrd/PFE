@@ -56,18 +56,6 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: 0.06
       objectReference: {fileID: 0}
-    - target: {fileID: 4916005246913997519, guid: f2733267f244875458fd544bc5b00afd, type: 3}
-      propertyPath: m_Color.b
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4916005246913997519, guid: f2733267f244875458fd544bc5b00afd, type: 3}
-      propertyPath: m_Color.g
-      value: 0.55
-      objectReference: {fileID: 0}
-    - target: {fileID: 4916005246913997519, guid: f2733267f244875458fd544bc5b00afd, type: 3}
-      propertyPath: m_Color.r
-      value: 0.3
-      objectReference: {fileID: 0}
     - target: {fileID: 6262720583016034728, guid: f2733267f244875458fd544bc5b00afd, type: 3}
       propertyPath: m_Name
       value: Torch_Realistic_Flamee_V2
