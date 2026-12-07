@@ -120,6 +120,9 @@ namespace ProfessionalTPS
             bow != null &&
             bow.IsDrawing;
 
+        public bool IsBowReleasing => (bow != null && bow.IsBusy && !bow.IsDrawing) ||
+            (Animation != null && Animation.IsBowReleasePlaying);
+
         public float BowCharge01 =>
             bow != null
                 ? bow.Charge01
@@ -130,6 +133,11 @@ namespace ProfessionalTPS
         /// 1.25 = +25 %
         /// 2 = deux fois plus rapide
         /// </summary>
+        private Core.EquipmentSystem.EquipmentUpgradeApplier _equipment;
+        public int ForgeLevel(CombatMode mode) => _equipment != null ? _equipment.LevelFor(mode) : 0;
+        public SOTower ForgeSpell => _equipment != null ? _equipment.Spell : null;
+        public GameObject SwordFinisher => _equipment != null ? _equipment.SwordFinisher : null;
+
         public float AttackSpeed
         {
             get
@@ -140,7 +148,12 @@ namespace ProfessionalTPS
                 return Mathf.Clamp(
                     stats.GetStat(
                         StatType.AttackSpeed
-                    ),
+                    ) * (CurrentMode switch
+                    {
+                        CombatMode.Melee => .8f * Core.Village.ForgeDefinition.WeaponCadence(ForgeLevel(CurrentMode)),
+                        CombatMode.Bow => Core.Village.ForgeDefinition.WeaponCadence(ForgeLevel(CurrentMode)),
+                        _ => 1f
+                    }),
                     minimumAttackSpeed,
                     maximumAttackSpeed
                 );
@@ -152,6 +165,7 @@ namespace ProfessionalTPS
 
         private void Awake()
         {
+            _equipment = GetComponentInParent<Core.EquipmentSystem.EquipmentUpgradeApplier>();
             if (stats == null)
             {
                 stats =
@@ -167,8 +181,7 @@ namespace ProfessionalTPS
             melee?.Initialize(this);
             bow?.Initialize(this);
             magic?.Initialize(this);
-            axe?.Initialize(this);
-            pickaxe?.Initialize(this);
+
 
             _active =
                 melee != null ? melee :
@@ -188,6 +201,7 @@ namespace ProfessionalTPS
             if (input == null)
                 return;
 
+            input.WeaponCyclePressed += CycleWeapon;
             input.AttackPressed +=
                 OnAttackPressed;
 
@@ -215,6 +229,7 @@ namespace ProfessionalTPS
             if (input == null)
                 return;
 
+            input.WeaponCyclePressed -= CycleWeapon;
             input.AttackPressed -=
                 OnAttackPressed;
 
@@ -259,6 +274,7 @@ namespace ProfessionalTPS
 
         private void OnAttackReleased()
         {
+            if (Core.UiNavigation.BlocksGameplayInput) { _active?.Cancel(); return; }
             _active?.AttackReleased();
         }
 
@@ -279,12 +295,25 @@ namespace ProfessionalTPS
         
         public void SelectAxe()
         {
-            TrySwitch(axe);
+            TrySwitch(ModuleFor(CombatMode.Axe));
         }
 
         public void SelectPickaxe()
         {
-            TrySwitch(pickaxe);
+            TrySwitch(ModuleFor(CombatMode.Pickaxe));
+        }
+
+        private void CycleWeapon(int direction)
+        {
+            if (Core.UiNavigation.BlocksGameplayInput) return;
+            int index = CurrentMode == CombatMode.Bow ? 1 : CurrentMode == CombatMode.Magic ? 2 : 0;
+            for (int step = 1; step <= 3; step++)
+            {
+                var mode = (index + direction * step + 6) % 3;
+                CombatModule candidate = mode == 0 ? melee : mode == 1 ? bow : magic;
+                if (candidate == null) continue;
+                TrySwitch(candidate); break;
+            }
         }
 
         private CombatModule ModuleFor(
@@ -295,8 +324,7 @@ namespace ProfessionalTPS
                 CombatMode.Melee => melee,
                 CombatMode.Bow => bow,
                 CombatMode.Magic => magic,
-                CombatMode.Axe => axe,
-                CombatMode.Pickaxe => pickaxe,
+
                 _ => null
             };
         }

@@ -20,25 +20,40 @@ namespace Core.TowerDefense
         [SerializeField] private bool trainingMode;
         private GameObject _canvas;
         private RectTransform _rows;
+        private RectTransform _card;
+        private Vector2 _defaultCardPosition;
         private TMP_Text _feedback;
         private DefenseBuildSlot _slot;
-        private readonly Dictionary<Building, DefenseBuildSlot> _towerSlots = new();
+        private readonly Dictionary<Building, DefenseBuildSlot> _defenseSlots = new();
         private readonly Dictionary<DefenseBuildingDefinition, Core.PauseMenu.PauseButton> _choices = new();
         private DefenseBuildingDefinition _selection;
+        private ProfessionalTPS.ThirdPersonCamera _constructionCamera;
         private Button _confirm;
         private DefenseConstructionPreview _preview;
         public bool CanBuildNow=>trainingMode||(spawner!=null&&!spawner.IsWaveActive&&!spawner.IsDefeated);
         public bool IsOpen=>_canvas!=null&&_canvas.activeSelf;
         public IReadOnlyList<DefenseBuildingDefinition> Catalog=>catalog;
         public event System.Action<Building> OnBuildingConstructed;
-        private void OnEnable(){if(village!=null)village.OnBuildingUpgraded+=RecordTowerUpgrade;if(spawner!=null)spawner.OnWaveStarted+=OnDefenseStarted;if(villageView!=null){villageView.OnMapAreaChanged+=Close;villageView.OnExitedVillageView+=Close;}}
-        private void OnDisable(){if(village!=null)village.OnBuildingUpgraded-=RecordTowerUpgrade;if(spawner!=null)spawner.OnWaveStarted-=OnDefenseStarted;if(villageView!=null){villageView.OnMapAreaChanged-=Close;villageView.OnExitedVillageView-=Close;}Close();}
+        private void OnEnable(){if(village!=null)village.OnBuildingUpgraded+=RecordDefenseUpgrade;if(spawner!=null)spawner.OnWaveStarted+=OnDefenseStarted;if(villageView!=null){villageView.OnMapAreaChanged+=Close;villageView.OnMapSelectionChanging+=Close;villageView.OnExitedVillageView+=Close;}}
+        private void OnDisable(){if(village!=null)village.OnBuildingUpgraded-=RecordDefenseUpgrade;if(spawner!=null)spawner.OnWaveStarted-=OnDefenseStarted;if(villageView!=null){villageView.OnMapAreaChanged-=Close;villageView.OnMapSelectionChanging-=Close;villageView.OnExitedVillageView-=Close;}Close();}
         private void OnDestroy()
         {
             if (_canvas != null) Destroy(_canvas);
             _preview?.Dispose();
         }
-        private void Update(){if(IsOpen&&Input.GetKeyDown(KeyCode.Escape))Close();}
+        private void Update(){if(IsOpen&&Core.UiCloseKeys.Pressed(-1,this))Close();}
+        private void LateUpdate()
+        {
+            if (IsOpen && _slot != null) PositionCard();
+        }
+
+        private void PositionCard()
+        {
+            if (Core.Village.UI.MapPanelLayout.Place(villageView, _slot.BuildAnchor.position, _card)) return;
+            _card.anchoredPosition = _defaultCardPosition;
+            _card.localScale = Vector3.one;
+        }
+
         private void OnDefenseStarted(int _){Core.BarracksSystem.BarracksFlagPlacement.CancelActivePlacement();Close();}
         public void Open(DefenseBuildSlot slot)
         {
@@ -48,16 +63,26 @@ namespace Core.TowerDefense
             if (_slot != slot) _selection = null;
             _slot = slot;
             _canvas.SetActive(true);
+            if (villageView == null || !villageView.IsInVillageView)
+            {
+                if (_constructionCamera == null && Camera.main != null)
+                    _constructionCamera = Camera.main.GetComponent<ProfessionalTPS.ThirdPersonCamera>();
+                if (_constructionCamera != null) _constructionCamera.SetConstructionView(true);
+            }
+            Core.UiNavigationScope.Register(_canvas.transform,Close,this,()=>IsOpen);
             Select(_selection);
+            PositionCard();
             if (village != null && village.HdvInventory != null)
             {
                 village.HdvInventory.OnChanged -= RefreshSelection;
                 village.HdvInventory.OnChanged += RefreshSelection;
             }
-            GameFreeze.RequestPause(this);GameFreeze.RequestCursorUnlock(this);
+            if (villageView == null || !villageView.IsInVillageView) GameFreeze.RequestPause(this);
+            else GameFreeze.ReleasePause(this);GameFreeze.RequestCursorUnlock(this);
         }
         public void Close()
         {
+            if (_constructionCamera != null) _constructionCamera.SetConstructionView(false);
             if(_canvas!=null)_canvas.SetActive(false);
             if (village != null && village.HdvInventory != null)
                 village.HdvInventory.OnChanged -= RefreshSelection;
@@ -97,7 +122,9 @@ namespace Core.TowerDefense
             var building=Instantiate(def.prefab,anchor.position+anchor.rotation*def.placementOffset,anchor.rotation,buildingsRoot);
             building.name=def.displayName+" · "+slot.name;
             if(building.TryGetComponent<Core.BarracksSystem.BarracksVillageUpgrade>(out var upgrade))upgrade.Configure(upgradePanel);
-            if(building.TryGetComponent<TowerHeroStation>(out var tower))tower.Configure(this, upgradePanel);
+            if(building.TryGetComponent<TowerHeroStation>(out var tower))tower.Configure(this, upgradePanel, villageView);
+            building.TryGetComponent<Core.BarracksSystem.BarracksConfirmationUI>(out var barracksMenu);
+            if (barracksMenu != null) barracksMenu.Configure(this);
             if(building.TryGetComponent<Building>(out _))
             {
                 var highlight=building.GetComponent<BuildingHighlight>();
@@ -113,7 +140,7 @@ namespace Core.TowerDefense
             slot.Occupy(building);
             if(building.TryGetComponent<Building>(out var constructed))
             {
-                if(tower != null) _towerSlots[constructed] = slot;
+                if (tower != null || barracksMenu != null) _defenseSlots[constructed] = slot;
                 OnBuildingConstructed?.Invoke(constructed);
             }
             Close();
@@ -124,9 +151,9 @@ namespace Core.TowerDefense
             }
             return true;
         }
-        private void RecordTowerUpgrade(Building building, int level)
+        private void RecordDefenseUpgrade(Building building, int level)
         {
-            if (!_towerSlots.TryGetValue(building, out var slot)) return;
+            if (!_defenseSlots.TryGetValue(building, out var slot)) return;
             var costs = building.Definition.GetLevelData(level)?.upgradeCost;
             if (costs == null) return;
             foreach (var cost in costs)
@@ -137,14 +164,14 @@ namespace Core.TowerDefense
         private Dictionary<ItemDefinition, int> GetRefund(Building building)
         {
             var refund = new Dictionary<ItemDefinition, int>();
-            if (!_towerSlots.TryGetValue(building, out var slot)) return refund;
+            if (!_defenseSlots.TryGetValue(building, out var slot)) return refund;
             foreach (var cost in slot.Investment)
                 if (cost.Value >= 2) refund[cost.Key] = cost.Value / 2;
             return refund;
         }
 
         public bool CanDemolish(Building building)
-            => CanBuildNow && building != null && _towerSlots.TryGetValue(building, out var slot) &&
+            => CanBuildNow && building != null && _defenseSlots.TryGetValue(building, out var slot) &&
                 slot.Occupant == building.gameObject;
 
         public string RefundLabel(Building building)
@@ -157,7 +184,7 @@ namespace Core.TowerDefense
 
         public bool TryDemolish(Building building, out string reason)
         {
-            reason = "Cette tour ne peut pas être démolie maintenant.";
+            reason = "Ce bâtiment ne peut pas être démoli maintenant.";
             if (!CanDemolish(building)) return false;
 
             var refund = GetRefund(building);
@@ -168,8 +195,8 @@ namespace Core.TowerDefense
                 return false;
             }
 
-            var slot = _towerSlots[building];
-            _towerSlots.Remove(building);
+            var slot = _defenseSlots[building];
+            _defenseSlots.Remove(building);
             building.gameObject.SetActive(false);
             Destroy(building.gameObject);
             slot.Release();
@@ -252,8 +279,11 @@ namespace Core.TowerDefense
             scaler.matchWidthOrHeight = .5f;
 
             var card = NewImage("Construction", _canvas.transform, Card, 16);
+            card.raycastTarget = true;
             Anchor(card.rectTransform, new Vector2(1f, .5f), new Vector2(1f, .5f),
                 new Vector2(-28f, 0f), new Vector2(390f, 440f));
+            _card = card.rectTransform;
+            _defaultCardPosition = _card.anchoredPosition;
             VStack(card.gameObject, 9f, new RectOffset(16, 16, 15, 15));
             Layout(NewText("Title", card.transform, "Construire une défense", 26, Accent,
                 TextAlignmentOptions.Left, FontStyles.Bold).gameObject, height: 39f);

@@ -11,27 +11,30 @@ namespace Core.Village
         [SerializeField] private VillageViewController villageView;
         [SerializeField] private Core.Village.UI.BuildingPanelUI upgradePanel;
         private GameObject _canvas;
-        private TMP_Text _summary,_feedback,_heroStatus,_empty;
+        private TMP_Text _summary,_feedback,_heroStatus,_empty,_classInfo;
         private RectTransform _heroRows;
         private Core.PauseMenu.PauseButton _confirm,_dismiss;
         private ClasseHeros? _selectedClass;
         private heros _selectedHero;
+        private HeroFamily _selectedFamily = HeroFamily.Barracks;
+        private UnityEngine.UI.ScrollRect _classScroll;
+        private readonly System.Collections.Generic.List<Core.PauseMenu.PauseButton> _familyButtons = new();
         private readonly System.Collections.Generic.Dictionary<heros,Core.PauseMenu.PauseButton> _heroButtons=new();
         private readonly System.Collections.Generic.List<Core.PauseMenu.PauseButton> _buttons=new();
         public bool IsShown=>_canvas!=null&&_canvas.activeSelf;
         private void OnEnable()
         {
-            if(villageView!=null){villageView.OnBuildingClicked+=Selected;villageView.OnExitedVillageView+=Hide;villageView.OnMapAreaChanged+=Hide;}
+            if(villageView!=null){villageView.OnBuildingClicked+=Selected;villageView.OnExitedVillageView+=Hide;villageView.OnMapSelectionChanging+=Hide;villageView.OnMapAreaChanged+=Hide;}
             if(camp!=null&&camp.Spawner!=null)camp.Spawner.OnWaveStarted+=DefenseStarted;
         }
         private void OnDisable()
         {
-            if(villageView!=null){villageView.OnBuildingClicked-=Selected;villageView.OnExitedVillageView-=Hide;villageView.OnMapAreaChanged-=Hide;}
+            if(villageView!=null){villageView.OnBuildingClicked-=Selected;villageView.OnExitedVillageView-=Hide;villageView.OnMapSelectionChanging-=Hide;villageView.OnMapAreaChanged-=Hide;}
             if(camp!=null&&camp.Spawner!=null)camp.Spawner.OnWaveStarted-=DefenseStarted;
             Hide();
         }
         private void OnDestroy(){if(_canvas!=null)Destroy(_canvas);}
-        private void Update(){if(IsShown&&Input.GetKeyDown(KeyCode.Escape))Hide();}
+        private void Update(){if(IsShown&&Core.UiCloseKeys.Pressed(-1,this))Hide();}
         private void Selected(Building building){if(camp!=null&&building==camp.Building)Show();}
         private void DefenseStarted(int _)=>Hide();
         public void Show()
@@ -43,8 +46,12 @@ namespace Core.Village
                 camp.Roster.Changed+=Refresh;
                 if(camp.Village.HdvInventory!=null)camp.Village.HdvInventory.OnChanged+=Refresh;
             }
-            _canvas.SetActive(true);Refresh();
-            GameFreeze.RequestPause(this);GameFreeze.RequestCursorUnlock(this);
+            Core.UiTabNavigation.Register(_canvas.transform, direction => SelectFamily((HeroFamily)(((int)_selectedFamily + direction + 3) % 3)));
+            _canvas.SetActive(true);
+            Core.UiNavigationScope.Register(_canvas.transform,Hide,this,()=>IsShown);
+            Refresh();
+            if (villageView == null || !villageView.IsInVillageView) GameFreeze.RequestPause(this);
+            else GameFreeze.ReleasePause(this);GameFreeze.RequestCursorUnlock(this);
         }
         public void Hide()
         {
@@ -61,13 +68,21 @@ namespace Core.Village
             if(_summary==null)return;
             _summary.text=$"Niveau {camp.Building.CurrentLevel} / {camp.Building.Definition.MaxLevel} · Héros {camp.Roster.Count} / {camp.Capacity}\nChaque héros commence au niveau 1.\nCoût : "+string.Join(" · ",camp.Costs().Select(c=>$"{c.Value} {c.Key.DisplayName}"));
             _feedback.text="Sélectionne une classe, puis valide le recrutement.";
-            for(int i=0;i<_buttons.Count;i++)_buttons[i].SetActive(_selectedClass==(ClasseHeros)i);
+            for(int i=0;i<_buttons.Count;i++)
+            {
+                _buttons[i].gameObject.SetActive(heros.FamilyOf((ClasseHeros)i)==_selectedFamily);
+                _buttons[i].SetActive(_selectedClass==(ClasseHeros)i);
+            }
+            for(int i=0;i<_familyButtons.Count;i++)_familyButtons[i].SetActive((HeroFamily)i==_selectedFamily);
             bool canRecruit=false;
             if(_selectedClass.HasValue)
             {
                 canRecruit=camp.CanRecruit(_selectedClass.Value,out var reason);
                 _feedback.text=canRecruit?"Classe choisie : "+ClassName(_selectedClass.Value):reason;
             }
+            _classInfo.text = _selectedClass.HasValue
+                ? $"<b>{ClassName(_selectedClass.Value)} · Niveau 1</b>\n{heros.ClassDescription(_selectedClass.Value)}"
+                : "Choisis une classe pour découvrir son rôle et ses effets.\nLes héros progressent ensuite jusqu’au niveau 5.";
             SetEnabled(_confirm,canRecruit);
             foreach(var entry in _heroButtons.Where(e=>e.Key==null||!camp.Roster.Heroes.Contains(e.Key)).ToArray())
             {
@@ -87,12 +102,22 @@ namespace Core.Village
                 }
                 row.transform.SetSiblingIndex(index++);
                 row.Label.text=$"{hero.HeroName} · {hero.ClasseName} · Niv. {hero.Level}\n{hero.ExperienceLabel} · {Assignment(hero)}";
+                HeroClassIcons.Decorate(row, hero.Classe);
                 row.SetActive(_selectedHero==hero);
             }
             _empty.gameObject.SetActive(camp.Roster.Count==0);
             bool canDismiss=camp.CanDismissHero(_selectedHero,out var dismissReason);
             SetEnabled(_dismiss,canDismiss);
             _heroStatus.text=_selectedHero==null?"Sélectionne un héros pour voir son affectation.":canDismiss?$"{_selectedHero.HeroName} est disponible.\nLe renvoi ne rembourse pas le recrutement.":dismissReason;
+        }
+        private void SelectFamily(HeroFamily family)
+        {
+            if(_selectedFamily==family)return;
+            _selectedFamily=family;
+            _selectedClass=null;
+            Refresh();
+            if(_classScroll!=null)_classScroll.verticalNormalizedPosition=1f;
+            Core.UiNavigation.RememberSelection(_familyButtons[(int)family].gameObject);
         }
         private static string ClassName(ClasseHeros type)=>heros.ClassName(type);
         private static string Assignment(heros hero)
@@ -136,21 +161,34 @@ namespace Core.Village
             var left=NewRect("Recruitment",card.transform);Anchor(left,new Vector2(0,1),new Vector2(0,1),new Vector2(38,-105),new Vector2(740,710));
             var right=NewRect("VillageHeroes",card.transform);Anchor(right,new Vector2(1,1),new Vector2(1,1),new Vector2(-38,-105),new Vector2(770,710));
             _summary=NewText("Summary",left,"",25,TextMain,TextAlignmentOptions.TopLeft);Anchor(_summary.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),Vector2.zero,new Vector2(710,125));
-            var choices=NewScroll(left,"Classes",10,new RectOffset(8,8,8,8),out var classScroll);
-            Anchor((RectTransform)classScroll.transform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-145),new Vector2(710,330));
+            var families=NewRect("HeroFamilyTabs",left);
+            Anchor(families,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-145),new Vector2(710,48));
+            HStack(families.gameObject,10);
+            foreach(HeroFamily family in System.Enum.GetValues(typeof(HeroFamily)))
+            {
+                string familyName=family switch{HeroFamily.Barracks=>"Invocateurs",HeroFamily.Archer=>"Archers",_=>"Chamans"};
+                var tab=NewButton(families,familyName,()=>SelectFamily(family),ButtonStyle.Tab,24);
+                tab.name="Family_"+family;Layout(tab.gameObject,flexW:1);_familyButtons.Add(tab);
+            }
+            var choices=NewScroll(left,"Classes",10,new RectOffset(8,8,8,8),out _classScroll);
+            Anchor((RectTransform)_classScroll.transform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-207),new Vector2(710,250));
             foreach(ClasseHeros type in System.Enum.GetValues(typeof(ClasseHeros)))
             {
                 string description=heros.FamilyOf(type) switch
                 {
                     HeroFamily.Archer => "Tour d’archer",
                     HeroFamily.Chaman => "Tour de chaman",
-                    _ => "Caserne"
+                    _ => "Autel d’invocation"
                 };
                 var choice=NewButton(choices,ClassName(type)+"\n"+description,()=>{_selectedClass=type;Refresh();},fontSize:25);
-                choice.name="Recruit_"+type;Layout(choice.gameObject,height:96);_buttons.Add(choice);
+                choice.name="Recruit_"+type;Layout(choice.gameObject,height:70);_buttons.Add(choice);
+                HeroClassIcons.Decorate(choice,type);
             }
-            _feedback=NewText("Feedback",left,"",24,TextMuted,TextAlignmentOptions.Center);Anchor(_feedback.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-490),new Vector2(710,85));
-            _confirm=NewButton(left,"Valider le recrutement",Recruit,ButtonStyle.Primary,27);_confirm.name="ConfirmRecruit";_confirm.gameObject.AddComponent<CanvasGroup>();Anchor((RectTransform)_confirm.transform,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,20),new Vector2(710,72));
+            _classInfo=NewText("HeroClassInfo",left,"",23,TextMain,TextAlignmentOptions.TopLeft);
+            Anchor(_classInfo.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-470),new Vector2(710,105));
+            _classInfo.textWrappingMode=TextWrappingModes.Normal;
+            _feedback=NewText("Feedback",left,"",24,TextMuted,TextAlignmentOptions.Center);Anchor(_feedback.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-580),new Vector2(710,45));
+            _confirm=NewButton(left,"Valider le recrutement",Recruit,ButtonStyle.Primary,27);_confirm.name="ConfirmRecruit";_confirm.gameObject.AddComponent<CanvasGroup>();Anchor((RectTransform)_confirm.transform,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,20),new Vector2(710,65));
             var heading=NewText("HeroesTitle",right,"Héros du village",29,Accent,TextAlignmentOptions.Left,FontStyles.Bold);Anchor(heading.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),Vector2.zero,new Vector2(730,55));
             _heroRows=NewScroll(right,"HeroesScroll",12,new RectOffset(12,12,8,8),out var scroll);Anchor((RectTransform)scroll.transform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-65),new Vector2(745,425));
             _empty=NewText("EmptyHeroes",_heroRows,"Aucun héros recruté.",25,TextMuted);Layout(_empty.gameObject,height:90);

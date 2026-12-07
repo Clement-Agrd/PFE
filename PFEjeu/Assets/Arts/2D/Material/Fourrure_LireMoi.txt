@@ -1,0 +1,26 @@
+FOURRURE RÉGLABLE — URP / Shader Graph
+
+Glisser Fourrure_Reglable.mat sur le Renderer du vêtement ou de l'objet.
+Dupliquer le matériau pour créer une couleur différente par vêtement.
+Double-cliquer Fourrure_Reglable.shadergraph pour modifier les nœuds.
+
+Réglages dans le matériau :
+- Couleur racine / pointe : les deux teintes du pelage.
+- Densité des fibres : plus élevé = fibres plus fines et nombreuses.
+- Étirement des fibres : augmente la longueur visuelle des motifs de poils.
+- Orientation : tourne les fibres en degrés, selon les UV0 du modèle.
+- Contraste : différence entre les fibres et leurs creux.
+- Variation des mèches : irrégularité des grandes zones de couleur.
+- Relief : micro-relief des fibres. Commencer vers 0,0008 ; augmenter doucement.
+- Douceur des bords : éclaircissement doux sous les angles rasants.
+- Brillance : faible pour un pelage mat.
+- Ombre aux racines : creuse visuellement la base du pelage.
+
+Préréglage initial : pelage brun court, densité 400, étirement 4.
+Pour des mèches plus longues : étirement 8 à 12, densité 250 à 400.
+
+Ce matériau produit une fourrure courte de surface, sans texture externe.
+Il nécessite des UV0 propres et des normales/tangentes sur le modèle.
+Il ne crée pas de poils géométriques dépassant de la silhouette.
+Le dossier 2D est son emplacement de rangement : le shader est un URP Lit
+pour les meshes 3D, y compris les vêtements animés (SkinnedMeshRenderer).

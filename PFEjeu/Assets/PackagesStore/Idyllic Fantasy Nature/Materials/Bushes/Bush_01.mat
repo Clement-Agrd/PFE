@@ -185,13 +185,13 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 0.9259865, b: 0.18396229, a: 1}
     - _BottomColor: {r: 0.58431375, g: 0.5051607, b: 0, a: 0}
-    - _Bottom_Color: {r: 0.8380281, g: 1, b: 0, a: 0}
+    - _Bottom_Color: {r: 0.7538318, g: 0.90943396, b: 0.74642223, a: 0}
     - _Color: {r: 1, g: 0.9259865, b: 0.18396229, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _Player_Position: {r: 11.936338, g: 0.00000012130374, b: 26.102024, a: 0}
     - _SpecColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
     - _TopColor: {r: 0.7651269, g: 0.7924528, b: 0, a: 0}
-    - _Top_Color: {r: 0.75746846, g: 0.8867924, b: 0, a: 0}
+    - _Top_Color: {r: 0.9207744, g: 1, b: 0.7377358, a: 0}
     - _WindDirection: {r: 0.1, g: 0.1, b: 0, a: 0}
     - _Wind_Direction: {r: 0.1, g: 0.1, b: 0, a: 0}
   m_BuildTextureStacks: []

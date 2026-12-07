@@ -23,6 +23,10 @@ namespace ProfessionalTPS
         }
 
 
+        protected PlayerStamina Stamina { get; private set; }
+
+        protected bool TrySpendStamina(float amount) => Stamina == null || Stamina.TrySpend(amount);
+
         public abstract CombatMode Mode
         {
             get;
@@ -58,6 +62,7 @@ namespace ProfessionalTPS
             PlayerCombatController owner)
         {
             Owner = owner;
+            Stamina = owner != null ? owner.GetComponent<PlayerStamina>() : GetComponentInParent<PlayerStamina>();
         }
 
 

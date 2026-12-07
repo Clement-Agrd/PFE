@@ -43,6 +43,7 @@ namespace Core.Village
         public bool CanSelectMap => IsInVillageView && !_isTransitioning;
         public Camera MapCamera => targetCamera;
         public event Action OnMapAreaChanged;
+        public event Action OnMapSelectionChanging;
 
         public event Action<Building> OnBuildingClicked;
         public event Action OnEnteredVillageView;
@@ -100,9 +101,7 @@ namespace Core.Village
                 {
                     _isTransitioning = false;
                     IsInVillageView = true;
-                    // Après la transition seulement : Tween tourne sur Time.deltaTime
-                    // (scaled), donc figer le temps plus tôt bloquerait l'animation.
-                    GameFreeze.RequestPause(this);
+                    // Player controls are disabled; the world and summons keep running.
                     GameFreeze.RequestCursorUnlock(this);
                     OnEnteredVillageView?.Invoke();
                 });
@@ -115,8 +114,7 @@ namespace Core.Village
 
             IsInVillageView = false;
             OnMapAreaChanged?.Invoke();
-            // Libère avant de relancer le tween retour : sinon le temps resterait
-            // figé et l'animation ne progresserait jamais.
+            // Release only this view's requests; an explicit pause menu remains authoritative.
             GameFreeze.ReleasePause(this);
             GameFreeze.ReleaseCursorUnlock(this);
 
@@ -155,10 +153,31 @@ namespace Core.Village
             if (Physics.Raycast(ray, out var hit, 500f, buildingLayer))
             {
                 var slot = hit.collider.GetComponentInParent<Core.TowerDefense.DefenseBuildSlot>();
-                if (slot != null && !slot.IsOccupied) { slot.OpenFromVillageView(); return; }
-                if (hit.collider.GetComponentInParent<Building>() is Building building)
-                    OnBuildingClicked?.Invoke(building);
+                if (slot != null && !slot.IsOccupied)
+                    SelectDefenseSlot(slot);
+                else
+                    SelectBuilding(hit.collider.GetComponentInParent<Building>());
             }
+        }
+
+        public void SelectDefenseSlot(Core.TowerDefense.DefenseBuildSlot slot)
+        {
+            if (!CanSelectMap || slot == null) return;
+            if (slot.IsOccupied)
+            {
+                SelectBuilding(slot.Occupant.GetComponent<Building>());
+                return;
+            }
+
+            OnMapSelectionChanging?.Invoke();
+            slot.OpenFromVillageView();
+        }
+
+        public void SelectBuilding(Building building)
+        {
+            if (!CanSelectMap || building == null) return;
+            OnMapSelectionChanging?.Invoke();
+            OnBuildingClicked?.Invoke(building);
         }
 
         private void SetPlayerControlEnabled(bool enabled)

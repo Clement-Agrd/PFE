@@ -1,5 +1,6 @@
 using UnityEngine;
 using Core.HealthSystem;
+using Core.BarracksSystem;
 
 namespace Core.TowerDefense
 {
@@ -27,7 +28,13 @@ namespace Core.TowerDefense
         private float detectionInterval = 0.15f;
 
 
-        [Header("Vision optionnelle")]
+        [Header("Vision")]
+        [SerializeField, Range(1f, 180f)] private float playerFieldOfView = 110f;
+        private const float DefaultPlayerVisionDot = .5735764f;
+        private static int _playerVisionObstacles;
+        // Older prefabs can deserialize a missing angle as zero: never use a zero-width cone.
+        private float PlayerVisionDot => Mathf.Cos(
+            (playerFieldOfView > 0f ? Mathf.Clamp(playerFieldOfView, 1f, 180f) : 110f) * .5f * Mathf.Deg2Rad);
 
         [SerializeField]
         private bool requireLineOfSight;
@@ -71,26 +78,21 @@ namespace Core.TowerDefense
             Health selfHealth,
             float deltaTime)
         {
-            _scanTimer -=
-                deltaTime;
+            _scanTimer -= deltaTime;
+            if (!IsTargetValid(currentTarget, owner) ||
+                (currentTarget.TryGetComponent<BarracksSoldier>(out _) &&
+                 !BarracksSoldier.IsAssignedOpponent(selfHealth, currentTarget)))
+                currentTarget = null;
 
-            if (IsTargetValid(
-                    currentTarget,
-                    owner))
-            {
-                return currentTarget;
-            }
+            if (currentTarget != null && currentTarget.CompareTag("Player")) return currentTarget;
+            if (_scanTimer > 0f) return currentTarget;
+            _scanTimer = detectionInterval;
 
-            if (_scanTimer > 0f)
-                return null;
-
-            _scanTimer =
-                detectionInterval;
-
-            return FindBestTarget(
-                owner,
-                selfHealth
-            );
+            var candidate = FindBestTarget(owner, selfHealth);
+            if (candidate != null && candidate.CompareTag("Player")) return candidate;
+            if (currentTarget != null) return currentTarget;
+            var duelist = BarracksSoldier.FindAssignedOpponent(selfHealth, owner.position, detectionRange);
+            return IsTargetValid(duelist, owner) ? duelist : candidate;
         }
 
 
@@ -152,8 +154,8 @@ namespace Core.TowerDefense
 
             Health bestTarget = null;
 
-            float bestSqrDistance =
-                float.PositiveInfinity;
+            float bestSqrDistance = float.PositiveInfinity;
+            bool bestIsPlayer = false;
 
             for (int i = 0;
                  i < count;
@@ -184,9 +186,11 @@ namespace Core.TowerDefense
                     continue;
                 }
 
-                Vector3 difference =
-                    candidate.transform.position -
-                    owner.position;
+                if (candidate.TryGetComponent<BarracksSoldier>(out _)) continue;
+                bool isPlayer = candidate.CompareTag("Player");
+                if (bestIsPlayer && !isPlayer) continue;
+                if (isPlayer && !CanSeePlayer(owner, candidate, eyeHeight, PlayerVisionDot)) continue;
+                Vector3 difference = candidate.transform.position - owner.position;
 
                 difference.y = 0f;
 
@@ -208,14 +212,13 @@ namespace Core.TowerDefense
                 float sqrDistance =
                     difference.sqrMagnitude;
 
-                if (sqrDistance >=
-                    bestSqrDistance)
+                if (isPlayer == bestIsPlayer && sqrDistance >= bestSqrDistance)
                 {
                     continue;
                 }
 
-                bestSqrDistance =
-                    sqrDistance;
+                bestSqrDistance = sqrDistance;
+                bestIsPlayer = isPlayer;
 
                 bestTarget =
                     candidate;
@@ -225,10 +228,40 @@ namespace Core.TowerDefense
         }
 
 
+        internal static bool CanSeePlayer(Transform owner, Health player, float height, float minimumDot = DefaultPlayerVisionDot)
+        {
+            Vector3 direction = Vector3.ProjectOnPlane(player.transform.position - owner.position, Vector3.up);
+            Vector3 forward = Vector3.ProjectOnPlane(owner.forward, Vector3.up).normalized;
+            if (direction.sqrMagnitude > .01f && Vector3.Dot(forward, direction.normalized) < minimumDot)
+                return false;
+
+            if (_playerVisionObstacles == 0) _playerVisionObstacles = LayerMask.GetMask("Default", "Ground");
+            return HasPlayerLineOfSight(owner, player, height, _playerVisionObstacles);
+        }
+
+        internal static bool HasPlayerLineOfSight(Transform owner, Health player, float height, int obstacleMask)
+        {
+            if (owner == null || player == null) return false;
+            Vector3 origin = owner.position + Vector3.up * height;
+            if (player.TryGetComponent<CharacterController>(out var body) && body.enabled)
+            {
+                Bounds bounds = body.bounds;
+                // Use the current character proportions and allow partial cover.
+                return IsPlayerPointVisible(origin, bounds.center, player.transform, obstacleMask) ||
+                    IsPlayerPointVisible(origin, bounds.center + Vector3.up * (bounds.extents.y * .8f), player.transform, obstacleMask);
+            }
+            return IsPlayerPointVisible(origin, player.transform.position + Vector3.up * height, player.transform, obstacleMask);
+        }
+
+        private static bool IsPlayerPointVisible(Vector3 origin, Vector3 point, Transform player, int obstacleMask)
+            => !Physics.Linecast(origin, point, out var hit, obstacleMask, QueryTriggerInteraction.Ignore) ||
+                hit.transform.IsChildOf(player);
+
         private bool HasLineOfSight(
             Transform owner,
             Health target)
         {
+            if (target.CompareTag("Player")) return HasPlayerLineOfSight(owner, target, eyeHeight, sightBlockingMask);
             Vector3 origin =
                 owner.position +
                 Vector3.up *
@@ -266,6 +299,7 @@ namespace Core.TowerDefense
 
         private void OnValidate()
         {
+            playerFieldOfView = playerFieldOfView > 0f ? Mathf.Clamp(playerFieldOfView, 1f, 180f) : 110f;
             loseTargetRange =
                 Mathf.Max(
                     loseTargetRange,

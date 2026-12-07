@@ -14,8 +14,68 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EasyTerrain.EasyTerrainProfile
   seed: 1
   layers:
-  - label: T_YFRM_02_d
-    layer: {fileID: 8574412962073106934, guid: c4df8f122ac67ab4db950832b422b5f6, type: 2}
+  - label: Grass
+    layer: {fileID: 8574412962073106934, guid: 38f134bc1253d4d408bcd58dceb8e099, type: 2}
+    weight: 0
+    heightRange: {x: 0, y: 0}
+    heightFalloff: 0
+    slopeRange: {x: 0, y: 0}
+    slopeFalloff: 0
+    noiseScale: 0
+    noiseAmount: 0
+    breakRepetition: 1
+    variantLayer: {fileID: 8574412962073106934, guid: 63c2a1c1353d8e04a9278be9cc5ffd51, type: 2}
+    variantTileScale: 0
+    breakupNoiseScale: 0
+    breakupAmount: 0
+    breakupSharpness: 0
+  - label: Rock
+    layer: {fileID: 8574412962073106934, guid: 32dc116de43ded84a8befc20d798b99e, type: 2}
+    weight: 0
+    heightRange: {x: 0, y: 0}
+    heightFalloff: 0
+    slopeRange: {x: 0, y: 0}
+    slopeFalloff: 0
+    noiseScale: 0
+    noiseAmount: 0
+    breakRepetition: 1
+    variantLayer: {fileID: 8574412962073106934, guid: 044e1e7902f10904a99c5c3a2366f560, type: 2}
+    variantTileScale: 0
+    breakupNoiseScale: 0
+    breakupAmount: 0
+    breakupSharpness: 0
+  - label: Rock
+    layer: {fileID: 8574412962073106934, guid: 5615ffb0f328572418d3375b99d7c30f, type: 2}
+    weight: 0
+    heightRange: {x: 0, y: 0}
+    heightFalloff: 0
+    slopeRange: {x: 0, y: 0}
+    slopeFalloff: 0
+    noiseScale: 0
+    noiseAmount: 0
+    breakRepetition: 1
+    variantLayer: {fileID: 8574412962073106934, guid: dfd73d4558fac7d4f8fbdde179c8d895, type: 2}
+    variantTileScale: 0
+    breakupNoiseScale: 0
+    breakupAmount: 0
+    breakupSharpness: 0
+  - label: Rock
+    layer: {fileID: 8574412962073106934, guid: 5615ffb0f328572418d3375b99d7c30f, type: 2}
+    weight: 0
+    heightRange: {x: 0, y: 0}
+    heightFalloff: 0
+    slopeRange: {x: 0, y: 0}
+    slopeFalloff: 0
+    noiseScale: 0
+    noiseAmount: 0
+    breakRepetition: 1
+    variantLayer: {fileID: 8574412962073106934, guid: 063ea068bec9d024ca14948cf6bbeec7, type: 2}
+    variantTileScale: 0
+    breakupNoiseScale: 0
+    breakupAmount: 0
+    breakupSharpness: 0
+  - label: T_YFNM_StagnantWater_d
+    layer: {fileID: 8574412962073106934, guid: cf07878c6a781a04c927317a5e290658, type: 2}
     weight: 0
     heightRange: {x: 0, y: 1000}
     heightFalloff: 8
@@ -29,8 +89,8 @@ MonoBehaviour:
     breakupNoiseScale: 14
     breakupAmount: 0.5
     breakupSharpness: 0.5
-  - label: T_YFRM_02_d
-    layer: {fileID: 8574412962073106934, guid: b39ad4ca65bd3384ba5274ed42d606f2, type: 2}
+  - label: Texture_Dirt_Diffuse
+    layer: {fileID: 8574412962073106934, guid: 341f1cba2030e194f822811eea684269, type: 2}
     weight: 0
     heightRange: {x: 0, y: 1000}
     heightFalloff: 8
@@ -44,5 +104,41 @@ MonoBehaviour:
     breakupNoiseScale: 14
     breakupAmount: 0.5
     breakupSharpness: 0.5
-  trees: []
+  trees:
+  - label: 
+    prefab: {fileID: 919132149155446097, guid: a45ebf9e58bcd034dabb25055822eff3, type: 3}
+    treesPerHectare: 1
+    minSpacing: 0
+    heightRange: {x: 0, y: 0}
+    maxSlope: 0
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0
+    scaleRange: {x: 0, y: 0}
+    colorVariation: 0
+    clumping: 0
+    clumpScale: 0
+  - label: 
+    prefab: {fileID: 919132149155446097, guid: 60c269700c8548542968e5c6c6c5d4ac, type: 3}
+    treesPerHectare: 1
+    minSpacing: 0
+    heightRange: {x: 0, y: 0}
+    maxSlope: 0
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0
+    scaleRange: {x: 0, y: 0}
+    colorVariation: 0
+    clumping: 0
+    clumpScale: 0
+  - label: 
+    prefab: {fileID: 919132149155446097, guid: 3a6ff301f5d97c54cbc54f269db53c60, type: 3}
+    treesPerHectare: 1
+    minSpacing: 0
+    heightRange: {x: 0, y: 0}
+    maxSlope: 0
+    onlyOnLayer: {fileID: 0}
+    minLayerWeight: 0
+    scaleRange: {x: 0, y: 0}
+    colorVariation: 0
+    clumping: 0
+    clumpScale: 0
   details: []

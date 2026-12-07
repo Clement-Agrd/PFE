@@ -116,12 +116,6 @@ MonoBehaviour:
       amount: 3
   dismantleRefundPercent: 0.5
   shop:
-  - item: {fileID: 11400000, guid: c3a96bb4e879a304f80c16370a9728de, type: 2}
-    cost:
-    - item: {fileID: 11400000, guid: 3941013f78dd57548a0efba8f3aec181, type: 2}
-      amount: 6
-    - item: {fileID: 11400000, guid: 4a5df7215ab49ff4586cbf40312b0c8f, type: 2}
-      amount: 3
   - item: {fileID: 11400000, guid: f554a2121eb79794ea7f468a13ee70db, type: 2}
     cost:
     - item: {fileID: 11400000, guid: 4a5df7215ab49ff4586cbf40312b0c8f, type: 2}
@@ -146,3 +140,9 @@ MonoBehaviour:
       amount: 6
     - item: {fileID: 11400000, guid: 3941013f78dd57548a0efba8f3aec181, type: 2}
       amount: 2
+  sword: {fileID: 11400000, guid: f8c1d8b5f9b2bb24a846916bb2cbd853, type: 2}
+  bow: {fileID: 11400000, guid: 61a094e1c498e3f43ada66b3badc9532, type: 2}
+  staff: {fileID: 11400000, guid: b851f246768f00d4aaec90aade005bfd, type: 2}
+  fireSpell: {fileID: 11400000, guid: 75a01fe127915964a99ca4fa496d8686, type: 2}
+  iceSpell: {fileID: 11400000, guid: ad3df1ce4754b7247bbb0daea62451a1, type: 2}
+  swordFinisher: {fileID: 7601858637132441191, guid: 1422e2b2f512ddb4bbe4d1496a4c393b, type: 3}

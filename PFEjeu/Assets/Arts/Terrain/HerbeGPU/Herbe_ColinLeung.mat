@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Herbe_ColinLeung
+  m_Shader: {fileID: 4800000, guid: ab9b4e5a8f1b1f049927879c52259ae2, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 1
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseColorTexture:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AppearanceVersion: 1
+    - _BladeHeight: 0.668
+    - _BladeWidth: 0.095
+    - _ColorHeightMax: 0.89
+    - _ColorHeightMin: 0.59
+    - _ColorVariation: 1
+    - _Curvature: 0.657
+    - _GrassHeight: 0.16
+    - _GrassWidth: 0.07
+    - _HeightVariation: 0.9
+    - _RandomNormal: 0.15
+    - _TopViewScale: 0.8
+    - _WidthVariation: 0.195
+    - _WindAFrequency: 4
+    - _WindAIntensity: 0.08
+    - _WindBFrequency: 7.7
+    - _WindBIntensity: 0.025
+    - _WindCFrequency: 11.7
+    - _WindCIntensity: 0.015
+    m_Colors:
+    - _BaseColor: {r: 0.40085226, g: 0.509434, b: 0.37966666, a: 1}
+    - _BoundSize: {r: 1, g: 1, b: 0, a: 1}
+    - _GroundColor: {r: 0.21216792, g: 0.29056594, b: 0.22336757, a: 1}
+    - _PivotPosWS: {r: 0, g: 0, b: 0, a: 0}
+    - _TallColor: {r: 0.35309458, g: 0.4490565, b: 0.33128506, a: 1}
+    - _WindATiling: {r: 0.1, g: 0.1, b: 0, a: 1}
+    - _WindAWrap: {r: 0.5, g: 0.5, b: 0, a: 1}
+    - _WindBTiling: {r: 0.37, g: 3, b: 0, a: 1}
+    - _WindBWrap: {r: 0.5, g: 0.5, b: 0, a: 1}
+    - _WindCTiling: {r: 0.77, g: 3, b: 0, a: 1}
+    - _WindCWrap: {r: 0.5, g: 0.5, b: 0, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

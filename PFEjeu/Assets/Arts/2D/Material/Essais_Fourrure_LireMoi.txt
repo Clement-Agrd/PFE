@@ -1,0 +1,52 @@
+ESSAIS DE FOURRURE EN VOLUME
+
+Ouvrir Essais_Fourrure.unity, puis Play :
+- À gauche : Fourrure_Couches, moteur GrassAndFur de Matej Vanco / Propagant,
+  correspondant à la vidéo Reddit. 56 couches, épaisseur initiale 0,07.
+- À droite : Fourrure_Poils_GPU, prototype de brins individuels adapté de
+  l'approche du dépôt ColinLeung-NiloCat. 60 000 poils, longueur initiale 0,07 m.
+
+Les matériaux et prefabs sont rangés dans Fourrure_Shells et Fourrure_Indirect.
+L'ancien Fourrure_Reglable.shadergraph reste disponible pour la version de surface.
+Les deux essais en volume nécessitent un composant ; ce ne sont pas de simples
+matériaux à glisser seuls sur un vêtement, et ils ne sont pas faits en Shader Graph.
+
+VERSION REDDIT — Fourrure_Shells
+1. Dupliquer Fourrure_Couches.mat pour chaque objet différent.
+2. Sur un mesh ou SkinnedMeshRenderer, ajouter Grass And Fur Master.
+3. Assigner le matériau dans Target Grass And Fur Material.
+4. Activer Read/Write dans l'import du mesh si nécessaire.
+5. Régler Density (nombre de couches) et Offset (épaisseur) sur le composant.
+6. Régler teintes, texture, vent et style dans le matériau.
+Des outils de peinture sont fournis par le moteur importé.
+Le réglage de downsampling reste désactivé : aucun Renderer Feature n'a été ajouté.
+Source : https://github.com/Propagant/Unity-GrassAndFur
+Vidéo : https://www.reddit.com/r/Unity3D/comments/1j0yp2f/grass_and_fur_renderer_open_source/
+Commit importé : 668003a8f4478cf0ac7ac6dd09a5a9b3f7ed3e6a
+Licence MIT incluse dans Fourrure_Shells/LICENSE_MatejVanco.txt.
+
+VERSION GITHUB — Fourrure_Indirect
+1. Garder un matériau de sous-couche sur le Renderer du vêtement.
+2. Ajouter Fur Indirect Renderer sur le même objet.
+3. Assigner Mesh Source ou Skinned Source et Fur Material.
+4. Activer Read/Write dans l'import du mesh source.
+5. Strand Count règle la densité ; modifier le nombre relance la génération.
+6. Le matériau règle longueur, largeur, couleurs, inclinaison, retombée et vent.
+7. Consulter Status / ActiveStrands via le composant ou le débogueur.
+Le prefab Exemple_Fourrure_GPU est prêt pour une sphère de démonstration.
+Rendu indirect Unity 6 : racines réparties par aire de triangle et interpolation
+barycentrique dans le shader. Les racines suivent aussi un SkinnedMeshRenderer.
+Un mesh animé est actuellement recalculé par BakeMesh : mesurer son coût sur
+le vrai personnage avant une utilisation en jeu. Le prototype ne projette pas
+d'ombres de poils et ne possède pas de LOD par poil. Le culling est par objet.
+Cette variante exige un GPU compatible compute/instancing (pas WebGL).
+Source d'inspiration technique :
+https://github.com/ColinLeung-NiloCat/UnityURP-MobileDrawMeshInstancedIndirectExample
+Ce dépôt dessine de l'herbe à l'origine. Ce prototype l'adapte à une surface 3D ;
+il n'importe pas son terrain, sa scène ni ses paramètres URP de 2019.
+Licence MIT incluse dans Fourrure_Indirect/LICENSE_ColinLeung.txt.
+
+VALIDATION
+Compilation des shaders et scripts, rendu des deux méthodes dans la scène d'essai.
+Variante GPU : suivi d'un mesh de test animé, désactivation/réactivation et
+libération des buffers contrôlés. Aucun personnage du jeu n'a été remplacé.

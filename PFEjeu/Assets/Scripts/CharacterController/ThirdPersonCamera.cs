@@ -26,6 +26,14 @@ namespace ProfessionalTPS
         [SerializeField] private Vector3 shoulderOffset = new Vector3(0.55f, 0.15f, 0f);
         [SerializeField] private float normalFov = 60f;
 
+        [Header("Construction Camera")]
+        [SerializeField, Min(0.5f)] private float constructionDistance = 8f;
+        [SerializeField, Range(30f, 100f)] private float constructionFov = 70f;
+        private bool _constructionView;
+        private float _constructionBlend;
+
+        public void SetConstructionView(bool active) => _constructionView = active;
+
         [Header("Aim Camera")]
         [SerializeField, Min(0.5f)] private float aimDistance = 3.0f;
         [SerializeField] private Vector3 aimShoulderOffset = new Vector3(0.75f, 0.2f, 0f);
@@ -126,6 +134,8 @@ namespace ProfessionalTPS
 
         private void OnDisable()
         {
+            _constructionView = false;
+            _constructionBlend = 0f;
             UnsubscribeHealth();
 
             if (cinemachineCamera != null)
@@ -157,13 +167,16 @@ namespace ProfessionalTPS
 
         private void LateUpdate()
         {
+            bool constructionTransition = _constructionView || _constructionBlend > 0f;
+            _constructionBlend = Mathf.MoveTowards(_constructionBlend, _constructionView ? 1f : 0f, 5f * Time.unscaledDeltaTime);
+            if (constructionTransition) ApplyCinemachineSettings();
             if (input == null ||
                 target == null)
             {
                 return;
             }
 
-            if (Core.GameFreeze.IsCursorUnlocked)
+            if (Core.GameFreeze.IsCursorUnlocked || Core.UiNavigation.HasUiFocus)
                 return;
 
             if (_recoveryCameraActive)
@@ -466,7 +479,7 @@ namespace ProfessionalTPS
                 followDamping;
 
             thirdPersonFollow.CameraDistance =
-                currentDistance + _recoveryZoom;
+                Mathf.Lerp(currentDistance, Mathf.Max(distance, constructionDistance), _constructionBlend) + _recoveryZoom;
 
             thirdPersonFollow.ShoulderOffset =
                 currentOffset;
@@ -518,11 +531,7 @@ namespace ProfessionalTPS
                 cinemachineCamera.Lens;
 
             lens.FieldOfView =
-                Mathf.Lerp(
-                    normalFov,
-                    aimFov,
-                    _aimBlend
-                );
+                Mathf.Lerp(Mathf.Lerp(normalFov, aimFov, _aimBlend), Mathf.Max(normalFov, constructionFov), _constructionBlend);
 
             cinemachineCamera.Lens =
                 lens;

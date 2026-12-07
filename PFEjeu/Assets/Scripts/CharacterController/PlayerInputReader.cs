@@ -53,7 +53,7 @@ namespace ProfessionalTPS
 
 
         public Vector2 Move =>
-            move != null
+            move != null && !Core.UiNavigation.BlocksGameplayInput
                 ? move.action.ReadValue<Vector2>()
                 : Vector2.zero;
 
@@ -99,6 +99,17 @@ namespace ProfessionalTPS
         public event Action SelectPickaxePressed;
 
 
+        public event Action<int> WeaponCyclePressed;
+        private Core.TrapSystem.TrapPlacer _trapPlacer;
+        private bool GameplayActionsBlocked => Core.UiNavigation.BlocksGameplayInput ||
+            (_trapPlacer != null && (_trapPlacer.IsPlacing || _trapPlacer.IsWheelOpen));
+        private void Awake() => _trapPlacer = GetComponent<Core.TrapSystem.TrapPlacer>();
+        private void Update()
+        {
+            if (GameplayActionsBlocked || Gamepad.current == null) return;
+            if (Gamepad.current.leftShoulder.wasPressedThisFrame) WeaponCyclePressed?.Invoke(-1);
+            else if (Gamepad.current.rightShoulder.wasPressedThisFrame) WeaponCyclePressed?.Invoke(1);
+        }
         private void OnEnable()
         {
             Enable(move);
@@ -136,15 +147,7 @@ namespace ProfessionalTPS
                 OnSelectMagic
             );
 
-            BindPressed(
-                selectAxe,
-                OnSelectAxe
-            );
 
-            BindPressed(
-                selectPickaxe,
-                OnSelectPickaxe
-            );
         }
 
 
@@ -286,21 +289,21 @@ namespace ProfessionalTPS
         private void OnJump(
             InputAction.CallbackContext _)
         {
-            JumpPressed?.Invoke();
+            if (!GameplayActionsBlocked) JumpPressed?.Invoke();
         }
 
 
         private void OnRoll(
             InputAction.CallbackContext _)
         {
-            RollPressed?.Invoke();
+            if (!GameplayActionsBlocked) RollPressed?.Invoke();
         }
 
 
         private void OnAttackPressed(
             InputAction.CallbackContext _)
         {
-            AttackPressed?.Invoke();
+            if (!GameplayActionsBlocked) AttackPressed?.Invoke();
         }
 
 
@@ -314,35 +317,35 @@ namespace ProfessionalTPS
         private void OnSelectMelee(
             InputAction.CallbackContext _)
         {
-            SelectMeleePressed?.Invoke();
+            if (!GameplayActionsBlocked) SelectMeleePressed?.Invoke();
         }
 
 
         private void OnSelectBow(
             InputAction.CallbackContext _)
         {
-            SelectBowPressed?.Invoke();
+            if (!GameplayActionsBlocked) SelectBowPressed?.Invoke();
         }
 
 
         private void OnSelectMagic(
             InputAction.CallbackContext _)
         {
-            SelectMagicPressed?.Invoke();
+            if (!GameplayActionsBlocked) SelectMagicPressed?.Invoke();
         }
 
 
         private void OnSelectAxe(
             InputAction.CallbackContext _)
         {
-            SelectAxePressed?.Invoke();
+            if (!GameplayActionsBlocked) SelectAxePressed?.Invoke();
         }
 
 
         private void OnSelectPickaxe(
             InputAction.CallbackContext _)
         {
-            SelectPickaxePressed?.Invoke();
+            if (!GameplayActionsBlocked) SelectPickaxePressed?.Invoke();
         }
     }
 }

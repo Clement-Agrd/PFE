@@ -21,7 +21,7 @@ namespace EasyTerrain.EditorTools
             int existing = System.Array.IndexOf(current, layer);
             if (existing >= 0) return existing;
 
-            Undo.RegisterCompleteObjectUndo(data, "Ajouter couche au terrain");
+            TerrainUndo.Register(data, "Ajouter couche au terrain");
             var extended = new TerrainLayer[current.Length + 1];
             System.Array.Copy(current, extended, current.Length);
             extended[current.Length] = layer;
@@ -84,7 +84,7 @@ namespace EasyTerrain.EditorTools
                 return;
             }
 
-            Undo.RegisterCompleteObjectUndo(data, "Peinture automatique");
+            TerrainUndo.Register(data, "Peinture automatique");
             data.terrainLayers = layers.ToArray();
 
             int w = data.alphamapWidth, h = data.alphamapHeight, count = layers.Count;

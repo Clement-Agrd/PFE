@@ -103,10 +103,6 @@ namespace ProfessionalTPS
             }
         };
 
-        [Header("Movement")]
-        [SerializeField, Range(0f, 1f)]
-        private float attackMovementMultiplier = 0.35f;
-
         private readonly Collider[] _hits =
             new Collider[24];
 
@@ -114,24 +110,53 @@ namespace ProfessionalTPS
             _damagedThisSwing =
                 new HashSet<IDamageable>();
 
-        /// <summary>Raised when a combo step starts (index = 0 based). Used by the slash VFX.</summary>
-        public event System.Action<int> StepStarted;
+        // Timings are in animation seconds, before the weapon's attack-speed multiplier.
+        private const float SlashLeadTime = .09f;
+        private const float ReturnSlashLeadTime = .035f;
+        private const float FinisherFollowThrough = .065f;
+        public event System.Action<int> SlashStarted;
 
+        public readonly struct SwingGeometry
+        {
+            public readonly Vector3 Origin;
+            public readonly Quaternion Rotation;
+            public readonly float Radius;
+            public readonly float DurationMultiplier;
+            public readonly bool Reverse;
+
+            public SwingGeometry(Vector3 origin, Quaternion rotation, float radius, int step, float durationMultiplier)
+            {
+                Origin = origin;
+                Rotation = rotation * Quaternion.Euler(0f, 0f, step == 2 ? 90f : 0f);
+                Radius = radius;
+                DurationMultiplier = durationMultiplier;
+                Reverse = step == 1;
+            }
+
+            public Vector3 Point(float t) => Origin + Rotation * Vector3.right *
+                (Radius * Mathf.Lerp(Reverse ? -1f : 1f, Reverse ? 1f : -1f, t));
+        }
+
+        public SwingGeometry ActiveSwing => BuildSwing(_stepIndex, combo[_stepIndex]);
+        public Transform SwingAnchor => Owner != null ? Owner.transform : transform;
+        private readonly RaycastHit[] _groundHits = new RaycastHit[16];
         private int _stepIndex;
 
         private float _timer;
 
         private bool _impactDone;
+        private bool _slashStarted;
+        private bool _finisherPlayed;
 
         private bool _queuedNext;
+
+        [Header("Stamina")]
+        [SerializeField, Min(0f)] private float staminaPerSwing = 8f;
 
         public override CombatMode Mode =>
             CombatMode.Melee;
 
-        public override float MovementMultiplier =>
-            IsBusy
-                ? attackMovementMultiplier
-                : 1f;
+        public override float MovementMultiplier => 1f;
 
         public override void AttackPressed()
         {
@@ -179,12 +204,18 @@ namespace ProfessionalTPS
                 return;
 
             _timer += deltaTime;
+            MeleeComboStep step = combo[_stepIndex];
+            float animationTime = _timer * (Owner != null ? Owner.AttackSpeed : 1f);
+            float visualLead = _stepIndex == 1 ? ReturnSlashLeadTime : SlashLeadTime;
+            if (!_slashStarted && animationTime >= Mathf.Max(0f, step.startup - visualLead))
+                StartSlash();
+
+            if (_stepIndex == 2 && _impactDone && !_finisherPlayed &&
+                animationTime >= step.startup + FinisherFollowThrough)
+                PlayGroundFinisher();
 
             if (useAnimationEvents)
                 return;
-
-            MeleeComboStep step =
-                combo[_stepIndex];
 
             float startup =
                 Owner != null
@@ -196,9 +227,9 @@ namespace ProfessionalTPS
             float recovery =
                 Owner != null
                     ? Owner.ScaleAttackTime(
-                        step.recovery
+                        step.recovery * 1.2f
                     )
-                    : step.recovery;
+                    : step.recovery * 1.2f;
 
             if (!_impactDone &&
                 _timer >= startup)
@@ -224,12 +255,8 @@ namespace ProfessionalTPS
 
             _impactDone = true;
 
-            // L'ancien VFX de slash (Owner.VFX.PlaySlash) est remplacé par SlashVFX,
-            // déclenché au début de chaque étape via StepStarted.
-
-            DoHit(
-                combo[_stepIndex]
-            );
+            if (!_slashStarted) StartSlash();
+            DoHit(combo[_stepIndex]);
         }
 
         public override void AnimationFinished()
@@ -258,6 +285,7 @@ namespace ProfessionalTPS
         private void StartStep(
             int index)
         {
+            if (!TrySpendStamina(staminaPerSwing)) { Cancel(); return; }
             _stepIndex =
                 Mathf.Clamp(
                     index,
@@ -275,21 +303,21 @@ namespace ProfessionalTPS
 
             IsBusy = true;
 
-            // Le whoosh accompagne le départ du swing,
-            // pas le moment où la hitbox inflige les dégâts.
-            Owner?.Audio?.PlayMeleeSwing(
-                _stepIndex
-            );
+            _slashStarted = false;
+            _finisherPlayed = false;
+            Owner?.Animation?.PlayMeleeAttack(_stepIndex);
+        }
 
-            Owner?.Animation?.PlayMeleeAttack(
-                _stepIndex
-            );
-
-            StepStarted?.Invoke(_stepIndex);
+        private void StartSlash()
+        {
+            _slashStarted = true;
+            Owner?.Audio?.PlayMeleeSwing(_stepIndex);
+            SlashStarted?.Invoke(_stepIndex);
         }
 
         private void CompleteCurrentStep()
         {
+            if (_stepIndex == 2 && _impactDone && !_finisherPlayed) PlayGroundFinisher();
             if (_queuedNext &&
                 _stepIndex <
                 combo.Length - 1)
@@ -314,38 +342,49 @@ namespace ProfessionalTPS
             _damagedThisSwing.Clear();
         }
 
+        private void PlayGroundFinisher()
+        {
+            _finisherPlayed = true;
+            if (Owner == null || Owner.SwordFinisher == null) return;
+            var swing = ActiveSwing;
+            Vector3 floor = swing.Origin + Owner.transform.forward * swing.Radius * .45f;
+            var body = Owner.GetComponent<CharacterController>();
+            floor.y = body != null ? body.bounds.min.y : Owner.transform.position.y;
+            floor = TowerAreaImpact.FindGround(floor, _groundHits, out var normal);
+            var fx = Instantiate(Owner.SwordFinisher, floor + normal * .02f,
+                Quaternion.FromToRotation(Vector3.up, normal) * Owner.transform.rotation);
+            fx.transform.localScale *= swing.Radius;
+            Destroy(fx, 4f);
+        }
+
         private void DoHit(
             MeleeComboStep step)
         {
             if (Owner == null)
                 return;
 
-            Transform originTransform =
-                hitOrigin != null
-                    ? hitOrigin
-                    : transform;
+            int level = Owner.ForgeLevel(CombatMode.Melee);
+            int finalDamage = Owner.CalculateDamage(EnumStats.StatTypes.PhysicDamage,
+                step.baseDamage + Core.Village.ForgeDefinition.WeaponDamage(level),
+                step.physicDamageScaling + Core.Village.ForgeDefinition.PhysicalScaling(level));
+            var swing = ActiveSwing;
+            int count = Physics.OverlapSphereNonAlloc(swing.Origin, swing.Radius, _hits, targetMask, triggerInteraction);
+            DamageHits(count, swing.Origin, finalDamage);
+        }
 
-            Vector3 center =
-                originTransform.position +
-                Owner.transform.forward *
-                step.forwardOffset;
+        private SwingGeometry BuildSwing(int index, MeleeComboStep step)
+        {
+            var owner = Owner != null ? Owner.transform : transform;
+            Vector3 origin = hitOrigin != null ? hitOrigin.position : owner.position + Vector3.up * 1.1f;
+            int level = Owner != null ? Owner.ForgeLevel(CombatMode.Melee) : 0;
+            float reach = Core.Village.ForgeDefinition.SwordReach(level);
+            float durationMultiplier = Owner != null ? 1f / Owner.AttackSpeed : 1f;
+            return new SwingGeometry(origin + owner.forward * (step.forwardOffset + reach * .5f),
+                Quaternion.LookRotation(owner.forward, Vector3.up), step.hitRadius + reach, index, durationMultiplier);
+        }
 
-            int count =
-                Physics.OverlapSphereNonAlloc(
-                    center,
-                    step.hitRadius,
-                    _hits,
-                    targetMask,
-                    triggerInteraction
-                );
-
-            int finalDamage =
-                Owner.CalculateDamage(
-                    EnumStats.StatTypes.PhysicDamage,
-                    step.baseDamage,
-                    step.physicDamageScaling
-                );
-
+        private void DamageHits(int count, Vector3 center, int finalDamage)
+        {
             for (int i = 0; i < count; i++)
             {
                 Collider hit =
@@ -386,9 +425,17 @@ namespace ProfessionalTPS
                     );
 
 
-                damageable.TakeDamage(
-                    in damageInfo
-                );
+                var health = damageable as Health;
+                int before = health != null ? health.CurrentHealth : 0;
+                damageable.TakeDamage(in damageInfo);
+
+                if (health != null && !health.IsDead && health.CurrentHealth < before)
+                {
+                    if (health.TryGetComponent<Core.TowerDefense.EnemyController>(out var enemy) && enemy.isActiveAndEnabled)
+                        enemy.ApplySwordRecoil(Owner.transform.position, _stepIndex == 2);
+                    else if (health.TryGetComponent<Core.TowerDefense.NavEnemy>(out var legacy) && legacy.isActiveAndEnabled)
+                        legacy.ApplySwordRecoil(Owner.transform.position, _stepIndex == 2);
+                }
 
 
                 // ========================================================
@@ -465,28 +512,8 @@ namespace ProfessionalTPS
                     combo.Length - 1
                 );
 
-            MeleeComboStep step =
-                combo[index];
-
-            Transform ownerTransform =
-                Owner != null
-                    ? Owner.transform
-                    : transform;
-
-            Transform originTransform =
-                hitOrigin != null
-                    ? hitOrigin
-                    : transform;
-
-            Vector3 center =
-                originTransform.position +
-                ownerTransform.forward *
-                step.forwardOffset;
-
-            Gizmos.DrawWireSphere(
-                center,
-                step.hitRadius
-            );
+            var swing = BuildSwing(index, combo[index]);
+            Gizmos.DrawWireSphere(swing.Origin, swing.Radius);
         }
 
 #endif

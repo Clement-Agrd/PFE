@@ -86,6 +86,7 @@ namespace Core.TowerDefense
         public event System.Action<IWaveEnemy>
             Defeated;
 
+        private readonly EnemyRecoil _recoil = new();
         private NavMeshAgent _agent;
         private Health _health;
         private EntityStats _stats;
@@ -189,8 +190,13 @@ namespace Core.TowerDefense
             }
         }
 
+        // Registre statique des ennemis actifs (évite les FindObjectsByType, ex. minimap).
+        private static readonly System.Collections.Generic.List<EnemyController> s_active = new();
+        public static System.Collections.Generic.IReadOnlyList<EnemyController> Active => s_active;
+
         private void OnEnable()
         {
+            s_active.Add(this);
             if (_restoreAgentOnEnable && _agent != null) _agent.enabled = true;
             _restoreAgentOnEnable = false;
             foreach (var collider in _fallbackHitboxes)
@@ -211,6 +217,7 @@ namespace Core.TowerDefense
 
         private void OnDisable()
         {
+            s_active.Remove(this);
             if (_health != null)
             {
                 _health.OnDeath -=
@@ -240,6 +247,9 @@ namespace Core.TowerDefense
                 return;
             }
 
+            _recoil.Tick(_agent, Time.deltaTime);
+            if (_recoil.IsStaggered) return;
+
             _stateMachine?.Tick(
                 Time.deltaTime
             );
@@ -267,6 +277,7 @@ namespace Core.TowerDefense
             }
 
             _finished = false;
+            _recoil.Reset();
             _assaultingObjective = false;
             _defenseObjective = null;
             _objectiveCollider = null;
@@ -461,6 +472,20 @@ namespace Core.TowerDefense
             }
         }
 
+        public void ApplySwordRecoil(Vector3 attacker, bool finisher)
+        {
+            float strength = definition != null ? definition.SwordRecoil : 1f;
+            if (_finished || _health == null || _health.IsDead || strength <= 0f ||
+                _agent == null || !_agent.isOnNavMesh) return;
+
+            if (finisher)
+            {
+                if (_stateMachine?.CurrentStateName == "AttackTarget") ChangeToFollowPath();
+                else attackModule?.Cancel();
+            }
+            _recoil.Push(_agent, attacker, strength, finisher);
+        }
+
         internal bool RefreshTarget(
             float deltaTime)
         {
@@ -473,7 +498,7 @@ namespace Core.TowerDefense
 
             Target =
                 targetSensor.UpdateTarget(
-                    Target,
+                    Target == _defenseObjective ? null : Target,
                     transform,
                     _health,
                     deltaTime
@@ -628,14 +653,7 @@ namespace Core.TowerDefense
                 ChangeToChase();
                 return;
             }
-            _finished = true;
-
-            ChangeState(
-                _finishedState,
-                true
-            );
-
-            Defeat();
+            // Le suivi s'est arrêté, mais l'ennemi reste vivant et détecte les cibles.
         }
 
         private void HandleDeath()

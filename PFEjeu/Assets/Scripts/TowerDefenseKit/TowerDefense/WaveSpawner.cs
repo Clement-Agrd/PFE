@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -69,6 +70,16 @@ namespace Core.WaveSystem
             _zonesById;
 
 
+        /// <summary>Reprise : replace le spawner pour que la prochaine vague lancée soit le numéro donné (1 = première).</summary>
+        public void RestoreProgress(int nextWaveNumber)
+        {
+            int count = waveSet != null ? waveSet.Waves.Count : 0;
+            if (count == 0 || _isWaveActive) return;
+            int n = Mathf.Max(0, nextWaveNumber - 1);
+            _waveIndex = n % count;
+            _loop = n / count;
+        }
+
         private int _waveIndex;
 
         private int _loop;
@@ -80,8 +91,12 @@ namespace Core.WaveSystem
 
         private bool _customWave;
 
-        private readonly List<GameObject> _spawned =
-            new();
+        private const float RecoveryCheckInterval = 1f;
+        private const float StrandedTimeout = 10f;
+        private const float BuriedDepth = 1.25f;
+        private readonly List<GameObject> _spawned = new();
+        private readonly Dictionary<GameObject, float> _strandedSince = new();
+        private float _nextRecoveryCheck;
 
 
         // ============================================================
@@ -169,11 +184,77 @@ namespace Core.WaveSystem
         // UNITY
         // ============================================================
 
+        [HideInInspector] private float _stageCountdown = -1f;
+        private int _stageIndex, _stageCount;
+
+        /// <summary>Secondes restantes avant la prochaine salve de la vague en cours (&lt; 0 : aucun minuteur).</summary>
+        public float StageCountdown => _stageCountdown;
+        /// <summary>Numéro (1-based) de la salve qui va démarrer, et nombre total de salves de la vague.</summary>
+        public int UpcomingStageNumber => _stageIndex + 1;
+        public int StageCount => _stageCount;
+
         private void Awake()
         {
             BuildZoneLookup();
         }
 
+
+        private void Update()
+        {
+            float now = Time.time;
+            if (!_isWaveActive || _spawned.Count == 0 || Time.timeScale <= 0f || now < _nextRecoveryCheck)
+                return;
+
+            _nextRecoveryCheck = now + RecoveryCheckInterval;
+            var terrains = Terrain.activeTerrains;
+            for (int i = _spawned.Count - 1; i >= 0; i--)
+            {
+                var enemy = _spawned[i];
+                if (enemy == null)
+                {
+                    _strandedSince.Remove(enemy);
+                    _spawned.RemoveAt(i);
+                    _aliveCount--;
+                    continue;
+                }
+
+                if (!enemy.activeInHierarchy)
+                {
+                    if (enemy.TryGetComponent<IWaveEnemy>(out var inactive)) HandleDefeated(inactive);
+                    continue;
+                }
+
+                // A stationary enemy fighting or waiting at the end of its route is still valid.
+                if (!enemy.TryGetComponent<NavMeshAgent>(out var agent) ||
+                    (agent.isOnNavMesh && !IsBuried(enemy.transform.position, terrains)))
+                {
+                    _strandedSince.Remove(enemy);
+                    continue;
+                }
+
+                if (_strandedSince.TryAdd(enemy, now) || now - _strandedSince[enemy] < StrandedTimeout)
+                    continue;
+
+                if (enemy.TryGetComponent<EnemyController>(out var controller)) controller.Dismiss();
+                else if (enemy.TryGetComponent<NavEnemy>(out var legacy)) legacy.Dismiss();
+            }
+        }
+
+        private static bool IsBuried(Vector3 position, Terrain[] terrains)
+        {
+            foreach (var terrain in terrains)
+            {
+                Vector3 origin = terrain.transform.position;
+                Vector3 size = terrain.terrainData.size;
+                if (position.x < origin.x || position.x > origin.x + size.x ||
+                    position.z < origin.z || position.z > origin.z + size.z)
+                    continue;
+
+                if (position.y < origin.y + terrain.SampleHeight(position) - BuriedDepth)
+                    return true;
+            }
+            return false;
+        }
 
         private void BuildZoneLookup()
         {
@@ -277,6 +358,7 @@ namespace Core.WaveSystem
         public void DismissAll()
         {
             StopAllCoroutines();
+            _stageCountdown = -1f;
 
             List<GameObject> alive =
                 new List<GameObject>(_spawned);
@@ -294,9 +376,15 @@ namespace Core.WaveSystem
                 {
                     controller.Dismiss();
                 }
+                else if (enemy.TryGetComponent<NavEnemy>(out var legacy))
+                {
+                    legacy.Dismiss();
+                }
             }
 
             _spawned.Clear();
+            _strandedSince.Clear();
+            _nextRecoveryCheck = 0f;
 
             _aliveCount = 0;
             _isWaveActive = false;
@@ -370,30 +458,31 @@ namespace Core.WaveSystem
             }
 
 
-            // Toutes les lignes de spawn
-            // fonctionnent simultanément.
-            List<Coroutine> running =
-                new List<Coroutine>();
-
-
-            foreach (
-                SpawnEntry entry
-                in wave.Spawns)
+            // Les lignes d'une même salve (stage) fonctionnent simultanément. La salve suivante démarre quand tous
+            // les ennemis de la précédente sont battus, après un minuteur (StageCountdown) visible à l'écran.
+            var stages = wave.Spawns.Select(s => Mathf.Max(0, s.stage)).Distinct().OrderBy(x => x).ToList();
+            _stageCount = stages.Count;
+            for (int si = 0; si < stages.Count; si++)
             {
-                running.Add(
-                    StartCoroutine(
-                        RunEntry(entry)
-                    )
-                );
+                _stageIndex = si;
+                if (si > 0)
+                {
+                    while (_aliveCount > 0) yield return null;
+                    float left = wave.StageCountdown;
+                    while (left > 0f)
+                    {
+                        _stageCountdown = left;
+                        left -= Time.deltaTime; // temps mis à l'échelle : gelé en pause
+                        yield return null;
+                    }
+                    _stageCountdown = -1f;
+                }
+                List<Coroutine> running = new List<Coroutine>();
+                foreach (SpawnEntry entry in wave.Spawns)
+                    if (Mathf.Max(0, entry.stage) == stages[si]) running.Add(StartCoroutine(RunEntry(entry)));
+                foreach (Coroutine coroutine in running) yield return coroutine;
             }
-
-
-            foreach (
-                Coroutine coroutine
-                in running)
-            {
-                yield return coroutine;
-            }
+            _stageCountdown = -1f;
 
 
             // Attend que tous les ennemis soient :
@@ -682,25 +771,12 @@ namespace Core.WaveSystem
         private void HandleDefeated(
             IWaveEnemy enemy)
         {
-            if (enemy != null)
-            {
-                enemy.Defeated -=
-                    HandleDefeated;
+            if (enemy == null) return;
+            enemy.Defeated -= HandleDefeated;
+            if (enemy is not Component component || !_spawned.Remove(component.gameObject)) return;
 
-                if (enemy is Component component)
-                {
-                    _spawned.Remove(
-                        component.gameObject
-                    );
-                }
-            }
-
-
-            _aliveCount =
-                Mathf.Max(
-                    0,
-                    _aliveCount - 1
-                );
+            _strandedSince.Remove(component.gameObject);
+            _aliveCount--;
         }
     }
 }

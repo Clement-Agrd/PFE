@@ -109,6 +109,10 @@ namespace ProfessionalTPS
                 0.8f
             );
 
+        [Header("Stamina")]
+        [SerializeField, Min(0f)] private float staminaPerShot = 5f;
+        [SerializeField, Min(0f)] private float drawingStaminaPerSecond = 8f;
+
         private float _drawTimer;
 
         private float _recoveryTimer;
@@ -191,7 +195,7 @@ namespace ProfessionalTPS
 
         public override void AttackPressed()
         {
-            if (IsBusy)
+            if (IsBusy || !TrySpendStamina(staminaPerShot))
                 return;
 
             IsBusy = true;
@@ -238,6 +242,11 @@ namespace ProfessionalTPS
 
             if (IsDrawing)
             {
+                if (Stamina != null && drawingStaminaPerSecond > 0f)
+                {
+                    Stamina.SpendContinuous(drawingStaminaPerSecond * deltaTime);
+                    if (!Stamina.IsInfinite && Stamina.CurrentStamina <= 0f) { Cancel(); return; }
+                }
                 _drawTimer +=
                     deltaTime;
 
@@ -341,18 +350,14 @@ namespace ProfessionalTPS
                     aimRange
                 );
 
-            float projectileSpeed =
-                Mathf.Lerp(
-                    minimumProjectileSpeed,
-                    maximumProjectileSpeed,
-                    charge
-                );
+            int level = Owner.ForgeLevel(CombatMode.Bow);
+            float projectileSpeed = GetProjectileSpeed(charge);
 
             int maximumDamage =
                 Owner.CalculateDamage(
                     EnumStats.StatTypes.PhysicDamage,
-                    baseDamage,
-                    physicDamageScaling
+                    baseDamage + Core.Village.ForgeDefinition.WeaponDamage(level),
+                    physicDamageScaling + Core.Village.ForgeDefinition.PhysicalScaling(level)
                 );
 
             float chargeDamageMultiplier =
@@ -411,6 +416,10 @@ namespace ProfessionalTPS
             );
         }
 
+        private float GetProjectileSpeed(float charge) =>
+            Mathf.Lerp(minimumProjectileSpeed, maximumProjectileSpeed, charge) *
+            Core.Village.ForgeDefinition.ArrowSpeed(Owner.ForgeLevel(CombatMode.Bow));
+
         private void UpdateTrajectoryPreview()
         {
             bool shouldShow =
@@ -453,12 +462,7 @@ namespace ProfessionalTPS
                     ? Charge01
                     : 0f;
 
-            float speed =
-                Mathf.Lerp(
-                    minimumProjectileSpeed,
-                    maximumProjectileSpeed,
-                    previewCharge
-                );
+            float speed = GetProjectileSpeed(previewCharge);
 
             int pointCount =
                 Mathf.Max(

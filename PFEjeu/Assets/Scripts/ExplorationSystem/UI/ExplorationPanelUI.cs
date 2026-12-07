@@ -60,6 +60,7 @@ namespace Core.Village.Exploration.UI
             {
                 villageView.OnBuildingClicked += HandleBuildingClicked;
                 villageView.OnExitedVillageView += Hide;
+                villageView.OnMapSelectionChanging += Hide;
             }
             if (manager != null) manager.OnStateChanged += HandleStateChanged;
         }
@@ -69,6 +70,7 @@ namespace Core.Village.Exploration.UI
             {
                 villageView.OnBuildingClicked -= HandleBuildingClicked;
                 villageView.OnExitedVillageView -= Hide;
+                villageView.OnMapSelectionChanging -= Hide;
             }
             if (manager != null) manager.OnStateChanged -= HandleStateChanged;
             GameFreeze.ReleasePause(this);
@@ -78,11 +80,12 @@ namespace Core.Village.Exploration.UI
         private void HandleBuildingClicked(Building building)
         { if (explorationBuilding != null && building == explorationBuilding) Show(); }
         private void HandleStateChanged() { if (IsShown && !_sending) Refresh(); }
-        private void Update() { if (IsShown && UiCloseKeys.Pressed(_openedFrame)) Hide(); }
+        private void Update() { if (IsShown && UiCloseKeys.Pressed(_openedFrame,this)) Hide(); }
         public void Show()
         {
             if (!IsShown) _openedFrame = Time.frameCount;
             if (panel != null) panel.SetActive(true);
+            Core.UiNavigationScope.Register(panel!=null?panel.transform:null,HideImmediate,this,()=>IsShown);
             if (villageView == null || !villageView.IsInVillageView)
             { GameFreeze.RequestPause(this); GameFreeze.RequestCursorUnlock(this); }
             Refresh();
@@ -147,6 +150,7 @@ namespace Core.Village.Exploration.UI
                     : hero.DefenseAssignment != null ? $"Affecté à {hero.DefenseAssignment.name}"
                     : selectable ? "Disponible" : manager.GetHeroUnavailableReason(hero);
                 choice.Label.text = $"{hero.HeroName} · {hero.ClasseName} · Nv {hero.Level}\n{hero.ExperienceLabel} · {status}";
+                HeroClassIcons.Decorate(choice, hero.Classe);
                 choice.SetActive(_selectedHeroes.Contains(hero));
                 choice.GetComponent<UnityEngine.UI.Button>().interactable = selectable || cancellable;
                 choice.GetComponent<CanvasGroup>().alpha = selectable || cancellable ? 1f : .5f;

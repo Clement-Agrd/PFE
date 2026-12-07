@@ -114,6 +114,9 @@ namespace ProfessionalTPS
         // JUMP
         // ============================================================
 
+        [Header("Jump Stamina")]
+        [SerializeField, Min(0f)] private float jumpStaminaCost = 12f;
+
         [Header("Jump & Gravity")]
 
         [SerializeField, Min(0f)]
@@ -328,6 +331,7 @@ namespace ProfessionalTPS
         {
             _controller =
                 GetComponent<CharacterController>();
+            if (stamina == null) stamina = GetComponent<PlayerStamina>();
 
             if (stats == null)
             {
@@ -976,6 +980,11 @@ namespace ProfessionalTPS
                 (combat == null ||
                  combat.CanJump))
             {
+                if (stamina != null && !stamina.TrySpend(jumpStaminaCost))
+                {
+                    _jumpBufferedUntil = float.NegativeInfinity;
+                    return;
+                }
                 _jumpBufferedUntil =
                     float.NegativeInfinity;
 
@@ -1197,7 +1206,8 @@ namespace ProfessionalTPS
                 &&
                 (
                     allowSprintWhileAttacking ||
-                    !attacking
+                    !attacking ||
+                    (combat != null && combat.CurrentMode == CombatMode.Melee)
                 );
 
             bool wantsSprint =

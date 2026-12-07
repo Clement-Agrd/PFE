@@ -81,17 +81,19 @@ namespace ProfessionalTPS
             private set;
         }
 
+        public bool IsInfinite => VillageStaminaZone.Contains(transform.position);
+
         public bool IsFull =>
             CurrentStamina >=
             MaxStamina;
 
         public bool CanStartSprint =>
-            !IsExhausted &&
+            IsInfinite || !IsExhausted &&
             CurrentStamina >=
             minimumToStartSprint;
 
         public bool CanContinueSprint =>
-            !IsExhausted &&
+            IsInfinite || !IsExhausted &&
             CurrentStamina > 0f;
 
         private float _lastSpendTime =
@@ -143,6 +145,12 @@ namespace ProfessionalTPS
 
         private void Update()
         {
+            if (IsInfinite)
+            {
+                if (!IsFull || IsExhausted) RestoreFull();
+                return;
+            }
+
             if (CurrentStamina >
                 MaxStamina)
             {
@@ -262,6 +270,7 @@ namespace ProfessionalTPS
         public bool TrySpend(
             float amount)
         {
+            if (IsInfinite) { RestoreFull(); return true; }
             if (amount <= 0f)
                 return true;
 
@@ -287,6 +296,7 @@ namespace ProfessionalTPS
         public void SpendContinuous(
             float amount)
         {
+            if (IsInfinite) { RestoreFull(); return; }
             if (amount <= 0f)
                 return;
 

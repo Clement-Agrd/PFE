@@ -1,0 +1,56 @@
+HERBE GPU PEIGNABLE — Unity 6 / URP
+
+Menu : Tools > Village > Peindre l'herbe GPU.
+Une couche Herbe_GPU_Peinte est deja configuree dans SceneJeux, avec une petite
+zone d'essai proche de la porte du village.
+
+1. Ouvrir le menu et choisir la couche.
+2. Cliquer Activer le pinceau.
+3. Dans la vue Scene, clic gauche + glisser sur le Terrain pour peindre.
+4. Maintenir Maj pour gommer, ou choisir le mode Effacer.
+5. Ctrl+Z annule un passage ; Ctrl+Y le retablit.
+6. Alt + souris conserve la navigation habituelle de Unity.
+7. Desactiver le pinceau pour selectionner a nouveau les objets normalement.
+
+Rayon : taille du pinceau en metres.
+Densite : espacement cible des brins. Plusieurs passages peuvent remplir une zone.
+Pente maximale : empeche de peindre les parties trop raides.
+Le pinceau agit sur les Terrains, pas sur les meshes des batiments.
+Les positions sont stockees dans un asset de dessin, sauvegarde en fin de geste.
+Pour une autre scene, Creer une couche sur le terrain prepare un nouveau dessin.
+Conserver le transform de la couche a son echelle d'origine pour l'edition.
+
+Apparence directement dans le pinceau (faire defiler la fenetre) :
+- Hauteur moyenne et largeur moyenne en metres.
+- Variation de hauteur / largeur : dispersion aleatoire autour de la moyenne.
+- Courbure : inclination progressive du haut des brins.
+- Taille vue du dessus : proportion conservee en vue verticale (0,25 = 25%).
+- Couleur racine, petits brins et grands brins.
+- Deux seuils de hauteur des brins en metres : couleur des petits en dessous
+  du seuil bas, couleur des grands au-dessus du seuil haut, transition entre.
+- Variation de couleur : petites differences aleatoires supplementaires.
+Ces reglages actualisent les brins deja peints utilisant le meme materiau.
+Ils supportent Ctrl+Z. Le vent reste reglable dans Herbe_ColinLeung.mat.
+La hauteur utilisee pour les couleurs est celle du brin avant reduction camera :
+la teinte ne change pas lorsque l'on regarde depuis le dessus.
+Le brin est principalement vertical, raccourcit progressivement en vue plongeante
+et conserve un leger angle a 90 degres pour ne pas disparaitre.
+Distance d'affichage : composant Painted Indirect Grass.
+Le joueur plie aussi cette herbe via Player Grass Bender.
+
+Technique : herbe du depot ColinLeung-NiloCat, adaptee en brins segmentes courbes
+pour RenderMeshIndirect sous Unity 6. Repartition peinte a la main, culling par
+cellules puis filtrage des brins visibles sur le GPU. Les racines suivent la
+hauteur du terrain au moment de la peinture. Repeindre si le terrain est sculpte
+ensuite. Pas de colliders par brin et pas de remplacement des details existants.
+Pas de projection d'ombre par les brins dans cette version.
+Couche limitee a 500000 brins ; plusieurs couches peuvent etre creees.
+Necessite un GPU compatible compute shaders / instancing (pas WebGL).
+
+Source : https://github.com/ColinLeung-NiloCat/UnityURP-MobileDrawMeshInstancedIndirectExample
+Licence MIT d'origine incluse dans LICENSE_ColinLeung.txt.
+Le shader conserve les formes, l'eclairage et le vent de la reference, avec
+adaptation de l'eclairage directionnel Unity 6 et pliage du joueur du projet.
+
+Verification : peinture/gomme, absence de doublons, terrain, Undo/Redo,
+sauvegarde du dessin, rendu et compteur GPU de visibilite controles.

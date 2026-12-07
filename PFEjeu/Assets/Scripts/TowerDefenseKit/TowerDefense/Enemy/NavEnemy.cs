@@ -4,6 +4,7 @@ using UnityEngine.AI;
 using Core.WaveSystem;
 using Core.PoolingSystem;
 using Core.HealthSystem;
+using Core.BarracksSystem;
 using Core.ShopSystem;
 using Core.LootSystem;
 using Core.InventorySystem;
@@ -284,7 +285,22 @@ namespace Core.TowerDefense
             EnemyAIState.FollowSpline;
 
 
+        private readonly EnemyRecoil _recoil = new();
         private Health _combatTarget;
+        private bool _reachedPathEnd;
+        private Health _defenseObjective;
+        private Collider _objectiveCollider;
+
+        internal void SetDefenseObjective(Health target, Collider surface)
+        {
+            _defenseObjective = target;
+            _objectiveCollider = surface;
+        }
+
+        private Vector3 CombatTargetPosition =>
+            _combatTarget == _defenseObjective && _objectiveCollider != null
+                ? _objectiveCollider.ClosestPoint(transform.position)
+                : _combatTarget.transform.position;
 
 
         private readonly Collider[] _detectionHits =
@@ -423,6 +439,8 @@ namespace Core.TowerDefense
                 return;
 
 
+            _recoil.Tick(_agent, Time.deltaTime);
+            if (_recoil.IsStaggered) return;
             UpdateTargeting();
 
             EvaluateStateTree();
@@ -516,8 +534,10 @@ namespace Core.TowerDefense
                 null;
 
 
-            _finished =
-                false;
+            _finished = false;
+            _recoil.Reset();
+            _reachedPathEnd = false;
+            SetDefenseObjective(null, null);
 
 
             _repathTimer =
@@ -607,9 +627,8 @@ namespace Core.TowerDefense
         public void SetPath(
             EnemySplinePath path)
         {
-            splinePath =
-                path;
-
+            splinePath = path;
+            _reachedPathEnd = false;
             ReacquireSpline();
         }
 
@@ -627,7 +646,7 @@ namespace Core.TowerDefense
             {
                 float distance =
                     GetPlanarDistanceTo(
-                        _combatTarget.transform.position
+                        CombatTargetPosition
                     );
 
 
@@ -690,8 +709,7 @@ namespace Core.TowerDefense
 
                     if (_agent.isOnNavMesh)
                     {
-                        _agent.isStopped =
-                            false;
+                        _agent.isStopped = _reachedPathEnd;
 
                         _agent.stoppingDistance =
                             0f;
@@ -797,7 +815,7 @@ namespace Core.TowerDefense
 
         private void TickFollowSpline()
         {
-            if (splinePath == null ||
+            if (_reachedPathEnd || splinePath == null ||
                 !splinePath.IsValid)
             {
                 return;
@@ -932,42 +950,44 @@ namespace Core.TowerDefense
         // DETECTION
         // ============================================================
 
+        public void ApplySwordRecoil(Vector3 attacker, bool finisher)
+        {
+            float strength = definition != null ? definition.SwordRecoil : 1f;
+            if (_finished || _health == null || _health.IsDead || strength <= 0f ||
+                _agent == null || !_agent.isOnNavMesh) return;
+
+            if (finisher)
+            {
+                if (_state == EnemyAIState.AttackTarget) ChangeState(EnemyAIState.FollowSpline);
+                _attackImpactPending = false;
+                if (animator != null && animator.HasState(0, Animator.StringToHash("Base Layer.Idle")))
+                    animator.CrossFadeInFixedTime("Base Layer.Idle", .05f);
+            }
+            _recoil.Push(_agent, attacker, strength, finisher);
+        }
+
         private void UpdateTargeting()
         {
-            // Vérifie d'abord la cible actuelle.
-            if (_combatTarget != null)
+            if (!IsCurrentTargetValid()) _combatTarget = null;
+            if (_combatTarget != null && _combatTarget.CompareTag("Player")) return;
+            _detectionTimer -= Time.deltaTime;
+
+            if (_detectionTimer <= 0f)
             {
-                if (!IsCurrentTargetValid())
-                {
-                    _combatTarget =
-                        null;
-                }
+                _detectionTimer = detectionInterval;
+                var candidate = FindBestTarget();
+                if (candidate != null && candidate.CompareTag("Player")) _combatTarget = candidate;
+                else if (_combatTarget == null || _combatTarget == _defenseObjective)
+                    _combatTarget = BarracksSoldier.FindAssignedOpponent(_health, transform.position, detectionRange) ?? candidate;
             }
 
-
-            // Si on en a encore une, inutile
-            // de rescanner tous les colliders.
-            if (_combatTarget != null)
-                return;
-
-
-            _detectionTimer -=
-                Time.deltaTime;
-
-
-            if (_detectionTimer > 0f)
-                return;
-
-
-            _detectionTimer =
-                detectionInterval;
-
-
-            FindBestTarget();
+            if (_combatTarget == null && _reachedPathEnd && _defenseObjective != null &&
+                !_defenseObjective.IsDead && _defenseObjective.gameObject.activeInHierarchy)
+                _combatTarget = _defenseObjective;
         }
 
 
-        private void FindBestTarget()
+        private Health FindBestTarget()
         {
             int count =
                 Physics.OverlapSphereNonAlloc(
@@ -983,9 +1003,8 @@ namespace Core.TowerDefense
                 null;
 
 
-            float bestSqrDistance =
-                float.PositiveInfinity;
-
+            float bestSqrDistance = float.PositiveInfinity;
+            bool bestIsPlayer = false;
 
             for (int i = 0;
                  i < count;
@@ -1039,9 +1058,11 @@ namespace Core.TowerDefense
                 }
 
 
-                Vector3 difference =
-                    candidate.transform.position -
-                    transform.position;
+                if (candidate.TryGetComponent<BarracksSoldier>(out _)) continue;
+                bool isPlayer = candidate.CompareTag("Player");
+                if (bestIsPlayer && !isPlayer) continue;
+                if (isPlayer && !EnemyTargetSensor.CanSeePlayer(transform, candidate, detectionEyeHeight)) continue;
+                Vector3 difference = candidate.transform.position - transform.position;
 
 
                 difference.y = 0f;
@@ -1051,23 +1072,17 @@ namespace Core.TowerDefense
                     difference.sqrMagnitude;
 
 
-                if (sqrDistance >=
-                    bestSqrDistance)
-                {
+                if (sqrDistance > detectionRange * detectionRange ||
+                    (isPlayer == bestIsPlayer && sqrDistance >= bestSqrDistance))
                     continue;
-                }
 
-
-                bestSqrDistance =
-                    sqrDistance;
-
-                bestTarget =
-                    candidate;
+                bestIsPlayer = isPlayer;
+                bestSqrDistance = sqrDistance;
+                bestTarget = candidate;
             }
 
 
-            _combatTarget =
-                bestTarget;
+            return bestTarget;
         }
 
 
@@ -1088,16 +1103,12 @@ namespace Core.TowerDefense
             }
 
 
-            float distance =
-                GetPlanarDistanceTo(
-                    _combatTarget
-                        .transform
-                        .position
-                );
+            if (_combatTarget == _defenseObjective) return true;
+            if (_combatTarget.TryGetComponent<BarracksSoldier>(out _) &&
+                !BarracksSoldier.IsAssignedOpponent(_health, _combatTarget)) return false;
 
-
-            if (distance >
-                loseTargetRange)
+            float distance = GetPlanarDistanceTo(CombatTargetPosition);
+            if (distance > loseTargetRange)
             {
                 return false;
             }
@@ -1118,6 +1129,8 @@ namespace Core.TowerDefense
         private bool HasLineOfSight(
             Health targetHealth)
         {
+            if (targetHealth.CompareTag("Player"))
+                return EnemyTargetSensor.HasPlayerLineOfSight(transform, targetHealth, detectionEyeHeight, sightBlockingMask);
             Vector3 origin =
                 transform.position +
                 Vector3.up *
@@ -1172,11 +1185,7 @@ namespace Core.TowerDefense
                 repathInterval;
 
 
-            SetDestinationSafe(
-                _combatTarget
-                    .transform
-                    .position
-            );
+            SetDestinationSafe(CombatTargetPosition);
         }
 
 
@@ -1293,14 +1302,7 @@ namespace Core.TowerDefense
                 return;
 
 
-            float distance =
-                GetPlanarDistanceTo(
-                    _combatTarget
-                        .transform
-                        .position
-                );
-
-
+            float distance = GetPlanarDistanceTo(CombatTargetPosition);
             if (distance >
                 attackRange +
                 attackRangeLeeway)
@@ -1391,8 +1393,7 @@ namespace Core.TowerDefense
 
 
             Vector3 direction =
-                _combatTarget.transform.position -
-                transform.position;
+                CombatTargetPosition - transform.position;
 
 
             direction.y = 0f;
@@ -1501,32 +1502,15 @@ namespace Core.TowerDefense
 
         private void ReachPathEnd()
         {
-            if (_finished)
-                return;
+            _reachedPathEnd = true;
+            if (_agent.isOnNavMesh) _agent.isStopped = true;
+        }
 
-
-            _finished =
-                true;
-
-
-            ChangeState(
-                EnemyAIState.Finished,
-                true
-            );
-
-
-            Debug.Log(
-                $"[NavEnemy] {name} a atteint la fin de son chemin."
-            );
-
-
-            // Important :
-            //
-            // Pas de gold.
-            // Pas de loot.
-            //
-            // L'ennemi est simplement considéré
-            // comme sorti de la vague.
+        internal void Dismiss()
+        {
+            if (_finished) return;
+            _finished = true;
+            ChangeState(EnemyAIState.Finished, true);
             Defeat();
         }
 

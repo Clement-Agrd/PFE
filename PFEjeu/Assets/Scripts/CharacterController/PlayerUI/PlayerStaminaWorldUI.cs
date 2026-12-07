@@ -1,8 +1,9 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace ProfessionalTPS.UI
 {
+    [DefaultExecutionOrder(100)]
     public sealed class PlayerStaminaWorldUI :
         MonoBehaviour
     {
@@ -20,6 +21,9 @@ namespace ProfessionalTPS.UI
         [SerializeField]
         private Camera targetCamera;
 
+
+        [Header("Camera-relative position")]
+        [SerializeField] private Vector2 playerOffset = new Vector2(.65f, 1.2f);
 
         [Header("Visibility")]
 
@@ -130,6 +134,14 @@ namespace ProfessionalTPS.UI
 
         private void Update()
         {
+            if (stamina != null && stamina.IsInfinite)
+            {
+                _targetAlpha = 0f;
+                _fullSince = -1f;
+                if (canvasGroup != null) canvasGroup.alpha = 0f;
+                return;
+            }
+
             UpdateVisibility();
 
 
@@ -264,6 +276,10 @@ namespace ProfessionalTPS.UI
             if (targetCamera == null)
                 return;
 
+
+            if (stamina != null)
+                transform.position = stamina.transform.position + Vector3.up * playerOffset.y +
+                    targetCamera.transform.right * playerOffset.x;
 
             transform.rotation =
                 targetCamera.transform.rotation;
