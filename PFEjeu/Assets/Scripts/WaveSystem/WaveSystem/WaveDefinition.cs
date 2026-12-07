@@ -16,10 +16,14 @@ namespace Core.WaveSystem
         [Tooltip("Délai avant le début de cette vague (s).")]
         [SerializeField, Min(0f)] private float startDelay = 1f;
 
+        [Tooltip("Minuteur (s) entre la défaite d'une salve et le début de la suivante.")]
+        [SerializeField, Min(0f)] private float stageCountdown = 20f;
+
         [SerializeField] private List<SpawnEntry> spawns = new();
 
         public string WaveName => waveName;
         public float StartDelay => startDelay;
+        public float StageCountdown => stageCountdown;
         public IReadOnlyList<SpawnEntry> Spawns => spawns;
 
         /// <summary>Nombre total d'ennemis de la vague (avant scaling endless).</summary>

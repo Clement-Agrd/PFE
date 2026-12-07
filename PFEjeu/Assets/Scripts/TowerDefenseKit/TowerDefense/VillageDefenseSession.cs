@@ -144,7 +144,9 @@ namespace Core.TowerDefense
                 if (result.PendingLoot.Count > 0) text.AppendLine("Stockage plein : butin conservé en attente.");
                 text.AppendLine();
             }
-            text.AppendLine("La herse est ouverte. Prépare ton village puis retourne voir le capitaine pour lancer la prochaine vague.");
+            text.AppendLine(spawner != null && !spawner.HasMoreWaves
+                ? "Dernière vague remportée : le bilan de la démonstration suit."
+                : "La herse est ouverte. Prépare ton village puis retourne voir le capitaine pour lancer la prochaine vague.");
             ShowReport($"Vague {_wave} remportée", text.ToString(), false);
         }
         private void Lose()

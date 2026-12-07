@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -68,6 +69,16 @@ namespace Core.WaveSystem
         private Dictionary<string, SpawnZone>
             _zonesById;
 
+
+        /// <summary>Reprise : replace le spawner pour que la prochaine vague lancée soit le numéro donné (1 = première).</summary>
+        public void RestoreProgress(int nextWaveNumber)
+        {
+            int count = waveSet != null ? waveSet.Waves.Count : 0;
+            if (count == 0 || _isWaveActive) return;
+            int n = Mathf.Max(0, nextWaveNumber - 1);
+            _waveIndex = n % count;
+            _loop = n / count;
+        }
 
         private int _waveIndex;
 
@@ -172,6 +183,15 @@ namespace Core.WaveSystem
         // ============================================================
         // UNITY
         // ============================================================
+
+        [HideInInspector] private float _stageCountdown = -1f;
+        private int _stageIndex, _stageCount;
+
+        /// <summary>Secondes restantes avant la prochaine salve de la vague en cours (&lt; 0 : aucun minuteur).</summary>
+        public float StageCountdown => _stageCountdown;
+        /// <summary>Numéro (1-based) de la salve qui va démarrer, et nombre total de salves de la vague.</summary>
+        public int UpcomingStageNumber => _stageIndex + 1;
+        public int StageCount => _stageCount;
 
         private void Awake()
         {
@@ -338,6 +358,7 @@ namespace Core.WaveSystem
         public void DismissAll()
         {
             StopAllCoroutines();
+            _stageCountdown = -1f;
 
             List<GameObject> alive =
                 new List<GameObject>(_spawned);
@@ -437,30 +458,31 @@ namespace Core.WaveSystem
             }
 
 
-            // Toutes les lignes de spawn
-            // fonctionnent simultanément.
-            List<Coroutine> running =
-                new List<Coroutine>();
-
-
-            foreach (
-                SpawnEntry entry
-                in wave.Spawns)
+            // Les lignes d'une même salve (stage) fonctionnent simultanément. La salve suivante démarre quand tous
+            // les ennemis de la précédente sont battus, après un minuteur (StageCountdown) visible à l'écran.
+            var stages = wave.Spawns.Select(s => Mathf.Max(0, s.stage)).Distinct().OrderBy(x => x).ToList();
+            _stageCount = stages.Count;
+            for (int si = 0; si < stages.Count; si++)
             {
-                running.Add(
-                    StartCoroutine(
-                        RunEntry(entry)
-                    )
-                );
+                _stageIndex = si;
+                if (si > 0)
+                {
+                    while (_aliveCount > 0) yield return null;
+                    float left = wave.StageCountdown;
+                    while (left > 0f)
+                    {
+                        _stageCountdown = left;
+                        left -= Time.deltaTime; // temps mis à l'échelle : gelé en pause
+                        yield return null;
+                    }
+                    _stageCountdown = -1f;
+                }
+                List<Coroutine> running = new List<Coroutine>();
+                foreach (SpawnEntry entry in wave.Spawns)
+                    if (Mathf.Max(0, entry.stage) == stages[si]) running.Add(StartCoroutine(RunEntry(entry)));
+                foreach (Coroutine coroutine in running) yield return coroutine;
             }
-
-
-            foreach (
-                Coroutine coroutine
-                in running)
-            {
-                yield return coroutine;
-            }
+            _stageCountdown = -1f;
 
 
             // Attend que tous les ennemis soient :

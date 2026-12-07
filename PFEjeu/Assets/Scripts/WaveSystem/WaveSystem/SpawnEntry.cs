@@ -16,6 +16,9 @@ namespace Core.WaveSystem
         [Tooltip("Id de la SpawnZone (scène) où ces ennemis apparaissent.")]
         public string zoneId = "Zone";
 
+        [Tooltip("Salve : 0 = première. La salve N+1 démarre quand les ennemis de la salve N sont tous battus, après le minuteur de la vague.")]
+        [Min(0)] public int stage = 0;
+
         [Header("Salve")]
         [Tooltip("Nombre d'ennemis qui apparaissent EN MÊME TEMPS à chaque salve.")]
         [Min(1)] public int burstSize = 4;

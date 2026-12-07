@@ -1496,7 +1496,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProfessionalTPS.PlayerRecovery
   regenerationDelay: 5
   regenerationFractionPerSecond: 0.04
-  recoveryDelay: 35
+  recoveryDelay: 10
   extraCameraDistance: 5
   cameraRig: {fileID: 1543637796717967254}
   controls:

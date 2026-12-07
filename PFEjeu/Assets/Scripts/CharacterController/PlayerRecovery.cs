@@ -11,7 +11,7 @@ namespace ProfessionalTPS
     {
         [SerializeField, Min(0f)] private float regenerationDelay = 5f;
         [SerializeField, Range(0f, 1f)] private float regenerationFractionPerSecond = .04f;
-        [SerializeField, Min(.1f)] private float recoveryDelay = 35f;
+        [SerializeField, Min(.1f)] private float recoveryDelay = 10f;
         [SerializeField, Min(0f)] private float extraCameraDistance = 5f;
         [SerializeField] private ThirdPersonCamera cameraRig;
         [SerializeField] private Behaviour[] controls = System.Array.Empty<Behaviour>();

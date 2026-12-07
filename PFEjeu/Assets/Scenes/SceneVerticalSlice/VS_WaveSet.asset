@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: VS_WaveSet
   m_EditorClassIdentifier: Assembly-CSharp::Core.WaveSystem.WaveSetDefinition
   waves:
-  - {fileID: 11400000, guid: 24cf621b408051645b9663d8c1cffc77, type: 2}
-  loopEndless: 1
+  - {fileID: 11400000, guid: 5a1d0c5e7b3f4e6a9c2d8f1b4e7a3c50, type: 2}
+  - {fileID: 11400000, guid: 6b2e1d6f8c4a5f7bad3e9a2c5f8b4d61, type: 2}
+  loopEndless: 0
   countScalePerLoop: 0.5
