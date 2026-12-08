@@ -95,12 +95,10 @@ namespace PFE.Vegetation.Editor
             float curve = EditorGUILayout.Slider("Courbure", material.GetFloat("_Curvature"), 0, 1.2f);
             float overhead = EditorGUILayout.Slider("Taille vue du dessus", material.GetFloat("_TopViewScale"), .05f, .8f);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Couleurs selon la hauteur du brin", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Couleurs aléatoires par brin", EditorStyles.boldLabel);
             Color root = EditorGUILayout.ColorField("Racines", material.GetColor("_GroundColor"));
-            Color small = EditorGUILayout.ColorField("Petits brins", material.GetColor("_BaseColor"));
-            Color tall = EditorGUILayout.ColorField("Grands brins", material.GetColor("_TallColor"));
-            float low = Mathf.Max(0, EditorGUILayout.FloatField("Seuil petits brins (m)", material.GetFloat("_ColorHeightMin")));
-            float high = Mathf.Max(low + .01f, EditorGUILayout.FloatField("Seuil grands brins (m)", material.GetFloat("_ColorHeightMax")));
+            Color small = EditorGUILayout.ColorField("Couleur A", material.GetColor("_BaseColor"));
+            Color tall = EditorGUILayout.ColorField("Couleur B", material.GetColor("_TallColor"));
             float colorVariation = EditorGUILayout.Slider("Variation de couleur", material.GetFloat("_ColorVariation"), 0, 1);
             if (EditorGUI.EndChangeCheck())
             {
@@ -109,10 +107,10 @@ namespace PFE.Vegetation.Editor
                 material.SetFloat("_HeightVariation", heightVariation); material.SetFloat("_WidthVariation", widthVariation);
                 material.SetFloat("_Curvature", curve); material.SetFloat("_TopViewScale", overhead);
                 material.SetColor("_GroundColor", root); material.SetColor("_BaseColor", small); material.SetColor("_TallColor", tall);
-                material.SetFloat("_ColorHeightMin", low); material.SetFloat("_ColorHeightMax", high); material.SetFloat("_ColorVariation", colorVariation);
+                material.SetFloat("_ColorVariation", colorVariation);
                 EditorUtility.SetDirty(material); AssetDatabase.SaveAssetIfDirty(material); SceneView.RepaintAll();
             }
-            EditorGUILayout.HelpBox("Ces reglages actualisent aussi les brins deja peints utilisant ce materiau. Les seuils concernent leur hauteur reelle, pas l'altitude du terrain.", MessageType.None);
+            EditorGUILayout.HelpBox("Chaque brin reçoit une couleur aléatoire entre A et B, indépendamment de sa taille. Sa couleur reste stable pendant les déplacements et le vent. Ces réglages actualisent aussi l'herbe déjà peinte.", MessageType.None);
         }
 
         private void SceneGUI(SceneView view)

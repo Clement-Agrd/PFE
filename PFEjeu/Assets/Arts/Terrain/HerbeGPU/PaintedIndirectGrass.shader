@@ -3,7 +3,7 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
 {
     Properties
     {
-        [MainColor] _BaseColor("Couleur des petits brins", Color) = (1,1,1,1)
+        [MainColor] _BaseColor("Couleur aleatoire A", Color) = (1,1,1,1)
         _BaseColorTexture("_BaseColorTexture", 2D) = "white" {}
         _GroundColor("Couleur racine", Color) = (0.5,0.5,0.5)
 
@@ -17,9 +17,9 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
         _WidthVariation("Variation de largeur", Range(0,.9)) = .45
         _Curvature("Courbure", Range(0,1.2)) = .3
         _TopViewScale("Taille vue du dessus", Range(.05,.8)) = .25
-        _TallColor("Couleur des grands brins", Color) = (.62,.7,.3,1)
-        _ColorHeightMin("Seuil petits brins (m)", Float) = .4
-        _ColorHeightMax("Seuil grands brins (m)", Float) = .8
+        _TallColor("Couleur aleatoire B", Color) = (.62,.7,.3,1)
+        [HideInInspector] _ColorHeightMin("Ancien seuil bas", Float) = .4
+        [HideInInspector] _ColorHeightMax("Ancien seuil haut", Float) = .8
         _ColorVariation("Variation de couleur", Range(0,1)) = .25
 
         [Header(Wind)]
@@ -240,10 +240,14 @@ Shader "PFE/HerbeIndirecte/ColinLeung"
 
                 half3 V = viewWS / ViewWSLength;
 
-                float heightColor = smoothstep(_ColorHeightMin,max(_ColorHeightMin+.001,_ColorHeightMax),perGrassHeight);
-                half3 heightTint = lerp(_BaseColor,_TallColor,heightColor);
-                half3 randomTint = lerp(half3(1,1,1),half3(lerp(.8,1.12,seed.y),lerp(.9,1.08,seed.z),lerp(.8,1.15,seed.x)),_ColorVariation);
-                half3 baseColor = tex2Dlod(_BaseColorTexture, float4(TRANSFORM_TEX(positionWS.xz,_BaseColorTexture),0,0)).rgb * heightTint * randomTint;//sample mip 0 only
+                // Separate hashes keep colour independent of blade height, width and bending.
+                // Root position makes the choice stable when the camera or wind moves.
+                float3 colorSeed = frac(sin(float3(dot(perGrassPivotPosWS.xz,float2(95.357,27.619)),
+                    dot(perGrassPivotPosWS.xz,float2(17.783,91.127)),
+                    dot(perGrassPivotPosWS.xz,float2(61.913,43.771)))) * 43758.5453);
+                half3 bladeTint = lerp(_BaseColor,_TallColor,colorSeed.x);
+                half3 randomTint = lerp(half3(1,1,1),half3(lerp(.8,1.12,colorSeed.y),lerp(.9,1.08,colorSeed.z),lerp(.8,1.15,colorSeed.y)),_ColorVariation);
+                half3 baseColor = tex2Dlod(_BaseColorTexture, float4(TRANSFORM_TEX(positionWS.xz,_BaseColorTexture),0,0)).rgb * bladeTint * randomTint;//sample mip 0 only
                 half3 albedo = lerp(_GroundColor,baseColor, IN.positionOS.y);
 
                 //indirect
