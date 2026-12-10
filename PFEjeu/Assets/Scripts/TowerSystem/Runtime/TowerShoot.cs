@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Core.HealthSystem;
 using Core.PoolingSystem;
 using Core.StatsSystem;
+using Ami.BroAudio;
 using Core.TowerDefense;
 using StatType = Core.StatsSystem.EnumStats.StatTypes;
 using UnityEngine;
@@ -15,6 +16,13 @@ public class TowerShoot : MonoBehaviour
     [SerializeField] private Tower tower;
     [SerializeField] private EntityStats stats;
     [SerializeField] private PoolManager poolManager;
+
+    [Header("son")] 
+    [SerializeField] private SoundID Arrow;
+    [SerializeField] private SoundID Magic;
+    [SerializeField] private SoundID Fire;
+    [SerializeField] private SoundID Ice;
+    [SerializeField] private SoundID RainArrows;
 
     [Header("Data")]
     [SerializeField] private float zoneImpact = 3f;
@@ -317,5 +325,10 @@ public class TowerShoot : MonoBehaviour
             );
             EtatManager.ApplyTo(health, profile.ETAT);
         }
+    }
+
+    private void PlaySound(SoundID son)
+    {
+        BroAudio.Play(son);
     }
 }
