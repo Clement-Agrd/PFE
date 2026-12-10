@@ -43,6 +43,12 @@ namespace Core.Village
                 _buildingMarkers.Add(building,button);
             }
             _construction=FindAnyObjectByType<Core.TowerDefense.DefenseConstructionUI>();
+            if(view!=null)
+            {
+                var defenseMap=view.GetComponent<Core.TowerDefense.DefenseMapUI>();
+                if(defenseMap==null)defenseMap=view.gameObject.AddComponent<Core.TowerDefense.DefenseMapUI>();
+                defenseMap.Initialize(view);
+            }
             if(_construction!=null)_construction.OnBuildingConstructed+=RememberConstructed;
             _canvas.SetActive(false);
         }

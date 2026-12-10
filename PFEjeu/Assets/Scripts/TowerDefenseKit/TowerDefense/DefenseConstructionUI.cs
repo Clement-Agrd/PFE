@@ -182,6 +182,8 @@ namespace Core.TowerDefense
                 : "Aucun remboursement";
         }
 
+        public IReadOnlyDictionary<ItemDefinition, int> RefundPreview(Building building) => GetRefund(building);
+
         public bool TryDemolish(Building building, out string reason)
         {
             reason = "Ce bâtiment ne peut pas être démoli maintenant.";

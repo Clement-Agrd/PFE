@@ -93,6 +93,9 @@ public sealed class TowerHeroStation : InteractableBase
            hero.AssignedBarracks == null && (!hero.IsOnExpedition || hero.IsExpeditionPending);
 
     public bool AssignHero(heros hero) => AssignHero(hero, false);
+    public bool CanReceiveHero(heros hero) => CanAssign(hero);
+    public SOTower GetCompatibleProfile(heros hero) => ProfileFor(hero);
+    public bool TransferHero(heros hero) => AssignHero(hero, true);
 
     private bool AssignHero(heros hero, bool allowTransfer)
     {

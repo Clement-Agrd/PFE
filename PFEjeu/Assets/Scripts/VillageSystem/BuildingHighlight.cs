@@ -62,6 +62,7 @@ namespace Core.Village
         private void LevelChanged(int _) => QueueRefresh();
         private void QueueRefresh()
         {
+            if (!isActiveAndEnabled || !gameObject.activeInHierarchy) return;
             if (_refresh != null) StopCoroutine(_refresh);
             _refresh = StartCoroutine(RefreshAfterModel());
         }

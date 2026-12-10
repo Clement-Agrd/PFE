@@ -170,6 +170,7 @@ namespace Core.Village
             }
 
             OnMapSelectionChanging?.Invoke();
+            if (IsDefenseMap && Core.TowerDefense.DefenseMapUI.TryOpen(this, slot)) return;
             slot.OpenFromVillageView();
         }
 
@@ -177,6 +178,7 @@ namespace Core.Village
         {
             if (!CanSelectMap || building == null) return;
             OnMapSelectionChanging?.Invoke();
+            if (IsDefenseMap && Core.TowerDefense.DefenseMapUI.TryOpen(this, building)) return;
             OnBuildingClicked?.Invoke(building);
         }
 
