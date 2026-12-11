@@ -14,8 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SOTower
   towerName: Test
   detectionRange: 20
+  armorPenetration: 0
+  impactRadius: 0
+  impactPrefab: {fileID: 0}
+  effectDescription: 
   towerType: 0
   etat: {fileID: 11400000, guid: 4ec6d35c090e22845971f49d0dfa5474, type: 2}
+  shootSound:
+    _entity: {fileID: 11400000, guid: e875837fecfee06438b2e8f3c834c952, type: 2}
+    ID: 0
+    <DebugObject>k__BackingField: {fileID: 0}
   targetCondition1: 7
   targetCondition2: 0
   targetDistance: 0

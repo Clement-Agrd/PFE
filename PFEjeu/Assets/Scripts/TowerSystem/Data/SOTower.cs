@@ -1,6 +1,7 @@
 using System;
 using Core.StatsSystem;
 using System.Collections.Generic;
+using Ami.BroAudio;
 using Core.HealthSystem;
 using Core.PoolingSystem.Examples;
 using UnityEngine;
@@ -35,6 +36,11 @@ public class SOTower : ScriptableObject
 
     [SerializeField] private SOEtat etat;
     public SOEtat ETAT => etat;
+
+    [SerializeField] private SoundID shootSound;
+    public SoundID ShootSound => shootSound;
+    
+    
     
     [Header("IA")]
     [SerializeField] private EnumTargetPriority.TargetPriority targetCondition1;

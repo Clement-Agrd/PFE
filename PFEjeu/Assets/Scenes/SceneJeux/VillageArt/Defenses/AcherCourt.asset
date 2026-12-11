@@ -20,6 +20,10 @@ MonoBehaviour:
   effectDescription: "Tir rapide \xB7 Ennemi aux PV restants les plus bas"
   towerType: 0
   etat: {fileID: 0}
+  shootSound:
+    _entity: {fileID: 11400000, guid: e875837fecfee06438b2e8f3c834c952, type: 2}
+    ID: 0
+    <DebugObject>k__BackingField: {fileID: 0}
   targetCondition1: 6
   targetCondition2: 0
   targetDistance: 0

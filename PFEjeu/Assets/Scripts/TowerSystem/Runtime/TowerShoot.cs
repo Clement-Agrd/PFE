@@ -16,14 +16,7 @@ public class TowerShoot : MonoBehaviour
     [SerializeField] private Tower tower;
     [SerializeField] private EntityStats stats;
     [SerializeField] private PoolManager poolManager;
-
-    [Header("son")] 
-    [SerializeField] private SoundID Arrow;
-    [SerializeField] private SoundID Magic;
-    [SerializeField] private SoundID Fire;
-    [SerializeField] private SoundID Ice;
-    [SerializeField] private SoundID RainArrows;
-
+    
     [Header("Data")]
     [SerializeField] private float zoneImpact = 3f;
     [SerializeField] private int arrowCount = 10;
@@ -58,6 +51,8 @@ public class TowerShoot : MonoBehaviour
         if (tower.TowerData == null) return;
         
         if (tower.TowerData.ShootMode != EnumShootType.ShootMode.Heal && tower.TowerData.DamageType == null) return;
+        
+        SoundManager.Instance.PlaySFX(tower.TowerData.ShootSound, firePoint);
 
         switch (tower.TowerData.ShootMode)
         {
@@ -329,6 +324,6 @@ public class TowerShoot : MonoBehaviour
 
     private void PlaySound(SoundID son)
     {
-        BroAudio.Play(son);
+        BroAudio.Play(son, transform.position);
     }
 }
