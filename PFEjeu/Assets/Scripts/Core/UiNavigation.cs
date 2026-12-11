@@ -26,7 +26,10 @@ namespace Core
         private Vector2 _lastMove;
         private Canvas _focusCanvas;
         private RectTransform _frame;
-        private UnityEngine.UI.Image[] _edges;
+        private Texture2D _cursorTexture;
+        private Vector2 _cursorHotspot;
+        private bool _usingNavigation, _hidMouseCursor;
+        public static bool UsingNavigation => _instance != null && _instance._usingNavigation;
         private bool _mainMenu;
         private sealed class FocusMemory { public GameObject Target; public string Name; public bool Requested; }
 
@@ -82,6 +85,7 @@ namespace Core
             _nextTab = new InputAction("Next UI tab", InputActionType.Button, "<Gamepad>/rightShoulder");
             _previousTab.Enable(); _nextTab.Enable();
             _move.Enable(); _submit.Enable(); _cancel.Enable();
+            InstallCursor();
             SceneManager.sceneLoaded += SceneLoaded;
             _mainMenu = FindAnyObjectByType<Core.MainMenu.MainMenuController>() != null;
         }
@@ -96,7 +100,12 @@ namespace Core
         {
             SceneManager.sceneLoaded -= SceneLoaded;
             _move?.Dispose(); _submit?.Dispose(); _cancel?.Dispose(); _previousTab?.Dispose(); _nextTab?.Dispose();
-            if (_instance == this) _instance = null;
+            if (_instance == this)
+            {
+                Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+                if (_hidMouseCursor && Cursor.lockState == CursorLockMode.None) Cursor.visible = true;
+                _instance = null;
+            }
         }
 
         private static UiNavigationScope TopScope()
@@ -120,6 +129,7 @@ namespace Core
             {
                 Remember(); _scope = next; _controlRoot = null; _refreshAt = 0; _lastMove = Vector2.zero;
             }
+            UpdateInputMode();
             if (_scope == null) { _frame?.gameObject.SetActive(false); return; }
             if (Time.unscaledTime >= _refreshAt || !ValidSelected()) RefreshControls();
             var selected = _events.currentSelectedGameObject;
@@ -144,7 +154,7 @@ namespace Core
             if (_controls.Count == 0) return;
             if (selected != null && selected.TryGetComponent<TMPro.TMP_InputField>(out var field) && field.isFocused) return;
             Vector2 axis = _move.ReadValue<Vector2>();
-            if (axis.sqrMagnitude < .36f) _lastMove = Vector2.zero;
+            if (!_usingNavigation || axis.sqrMagnitude < .36f) _lastMove = Vector2.zero;
             else
             {
                 Vector2 direction = Mathf.Abs(axis.x) > Mathf.Abs(axis.y)
@@ -156,7 +166,7 @@ namespace Core
                     Move(direction);
                 }
             }
-            if (_submit.WasPressedThisFrame() && Time.frameCount != _scope.OpenedFrame)
+            if (_usingNavigation && _submit.WasPressedThisFrame() && Time.frameCount != _scope.OpenedFrame)
             {
                 _usedFrame = Time.frameCount;
                 selected = _events.currentSelectedGameObject;
@@ -164,6 +174,45 @@ namespace Core
                 Refresh();
             }
             Remember();
+        }
+
+        private void UpdateInputMode()
+        {
+            var mouse=Mouse.current;
+            bool mouseUsed=mouse!=null&&(mouse.delta.ReadValue().sqrMagnitude>.25f||mouse.scroll.ReadValue().sqrMagnitude>0||
+                mouse.leftButton.wasPressedThisFrame||mouse.rightButton.wasPressedThisFrame||mouse.middleButton.wasPressedThisFrame);
+            bool navigationUsed=_scope!=null&&((_move.WasPerformedThisFrame()&&_move.ReadValue<Vector2>().sqrMagnitude>=.36f)||
+                _submit.WasPressedThisFrame()||_cancel.WasPressedThisFrame()||_previousTab.WasPressedThisFrame()||_nextTab.WasPressedThisFrame()||
+                (Keyboard.current!=null&&Keyboard.current.tabKey.wasPressedThisFrame));
+            bool before=_usingNavigation;
+            if(mouseUsed)_usingNavigation=false;
+            else if(navigationUsed)_usingNavigation=true;
+            if(!before&&_usingNavigation&&_events.currentSelectedGameObject!=null)
+                ExecuteEvents.Execute(_events.currentSelectedGameObject,new BaseEventData(_events),ExecuteEvents.selectHandler);
+        }
+
+        private void InstallCursor()
+        {
+            _cursorTexture=Resources.Load<Texture2D>("UI/GameCursor");
+            if(_cursorTexture==null)return;
+            // Align both pointer variants to the first opaque pixel at the arrow tip.
+            var pixels=_cursorTexture.GetPixels32();bool found=false;
+            for(int y=_cursorTexture.height-1;y>=0&&!found;y--)
+                for(int x=0;x<_cursorTexture.width;x++)
+                    if(pixels[y*_cursorTexture.width+x].a>127)
+                    {_cursorHotspot=new Vector2(x,_cursorTexture.height-1-y);found=true;break;}
+            Cursor.SetCursor(_cursorTexture,_cursorHotspot,CursorMode.Auto);
+        }
+
+        private void UpdateCursorVisibility()
+        {
+            bool hide=_usingNavigation&&_scope!=null&&Cursor.lockState==CursorLockMode.None;
+            if(hide){Cursor.visible=false;_hidMouseCursor=true;}
+            else if(_hidMouseCursor)
+            {
+                if(Cursor.lockState==CursorLockMode.None)Cursor.visible=true;
+                _hidMouseCursor=false;
+            }
         }
 
         private void ResolveEventSystem()
@@ -349,32 +398,30 @@ namespace Core
 
         private void LateUpdate()
         {
-            if (_scope == null || _events == null || !ValidSelected()) { _frame?.gameObject.SetActive(false); return; }
-            if (_frame == null) BuildFocusFrame();
-            var selected = _events.currentSelectedGameObject.transform as RectTransform;
-            selected.GetWorldCorners(_corners); Vector2 min = new(float.PositiveInfinity, float.PositiveInfinity), max = new(float.NegativeInfinity, float.NegativeInfinity);
-            foreach (var corner in _corners) { Vector2 p = RectTransformUtility.WorldToScreenPoint(CameraFor(selected), corner); min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
-            _frame.anchoredPosition = min - Vector2.one * 2; _frame.sizeDelta = max - min + Vector2.one * 4;
-            _frame.gameObject.SetActive(true);
+            UpdateCursorVisibility();
+            if(!_usingNavigation||_scope==null||_events==null||!ValidSelected())
+            {_frame?.gameObject.SetActive(false);return;}
+            if(_frame==null)BuildFocusFrame();
+            if(_frame==null)return;
+            var selected=_events.currentSelectedGameObject.transform as RectTransform;
+            var rect=ScreenRect(selected);
+            float scale=Mathf.Clamp(Screen.height/1080f,.75f,1.5f);
+            _frame.sizeDelta=new Vector2(_cursorTexture.width,_cursorTexture.height)*(.65f*scale);
+            var position=new Vector2(rect.xMax-4*scale,rect.yMin+4*scale);
+            position.x=Mathf.Clamp(position.x,_frame.sizeDelta.x*_frame.pivot.x+2,Screen.width-_frame.sizeDelta.x*(1-_frame.pivot.x)-2);
+            position.y=Mathf.Clamp(position.y,_frame.sizeDelta.y*_frame.pivot.y+2,Screen.height-_frame.sizeDelta.y*(1-_frame.pivot.y)-2);
+            _frame.anchoredPosition=position;_frame.gameObject.SetActive(true);
         }
 
         private void BuildFocusFrame()
         {
-            var go = new GameObject("Keyboard and Controller Focus", typeof(RectTransform), typeof(Canvas)); go.transform.SetParent(transform, false);
-            _focusCanvas = go.GetComponent<Canvas>(); _focusCanvas.renderMode = RenderMode.ScreenSpaceOverlay; _focusCanvas.sortingOrder = 32760;
-            var frame = new GameObject("Focus", typeof(RectTransform)); frame.transform.SetParent(go.transform, false); _frame = frame.GetComponent<RectTransform>();
-            _frame.anchorMin = _frame.anchorMax = _frame.pivot = Vector2.zero;
-            _edges = new UnityEngine.UI.Image[4];
-            for (int i = 0; i < 4; i++)
-            {
-                var edge = new GameObject("Edge" + i, typeof(RectTransform), typeof(UnityEngine.UI.Image)); edge.transform.SetParent(_frame, false);
-                var image = edge.GetComponent<UnityEngine.UI.Image>(); image.color = new Color(1f, .81f, .32f, .95f); image.raycastTarget = false; _edges[i] = image;
-                var rt = image.rectTransform;
-                rt.anchorMin = i == 0 ? Vector2.zero : i == 1 ? Vector2.up : i == 2 ? Vector2.zero : Vector2.right;
-                rt.anchorMax = i == 0 ? Vector2.right : i == 1 ? Vector2.one : i == 2 ? Vector2.up : Vector2.one;
-                rt.pivot = i == 0 ? new Vector2(.5f,0) : i == 1 ? new Vector2(.5f,1) : i == 2 ? new Vector2(0,.5f) : new Vector2(1,.5f);
-                rt.anchoredPosition = Vector2.zero; rt.sizeDelta = i < 2 ? new Vector2(0,3) : new Vector2(3,0);
-            }
+            if(_cursorTexture==null)return;
+            var go=new GameObject("Keyboard and Controller Focus",typeof(RectTransform),typeof(Canvas));go.transform.SetParent(transform,false);
+            _focusCanvas=go.GetComponent<Canvas>();_focusCanvas.renderMode=RenderMode.ScreenSpaceOverlay;_focusCanvas.sortingOrder=32760;
+            var pointer=new GameObject("FocusPointer",typeof(RectTransform),typeof(UnityEngine.UI.RawImage));pointer.transform.SetParent(go.transform,false);
+            var image=pointer.GetComponent<UnityEngine.UI.RawImage>();image.texture=_cursorTexture;image.raycastTarget=false;
+            _frame=image.rectTransform;_frame.anchorMin=_frame.anchorMax=Vector2.zero;
+            _frame.pivot=new Vector2(_cursorHotspot.x/_cursorTexture.width,1-_cursorHotspot.y/_cursorTexture.height);
         }
     }
 }

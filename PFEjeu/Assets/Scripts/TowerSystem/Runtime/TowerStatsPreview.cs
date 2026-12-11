@@ -36,6 +36,12 @@ public sealed class TowerStatsPreview
             Values(future, nextLevel, candidate, shoot));
     }
 
+    public void RefreshProfile(SOTower profile,int level,heros hero,TowerShoot shoot,string description)
+    {
+        var values=Values(profile,level,hero,shoot);
+        _comparison.Compare(description,values,values);
+    }
+
     private static float[] Values(SOTower profile, int buildingLevel, heros hero, TowerShoot shoot)
     {
         int heroLevel = hero != null ? hero.Level : 0;

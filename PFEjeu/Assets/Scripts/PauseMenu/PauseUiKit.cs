@@ -361,6 +361,9 @@ namespace Core.PauseMenu
         private float _hover, _press;
         private bool _hovered, _selected, _down, _active;
         private float _barMaxHeight = 34f;
+        private float _hoverScale = .025f;
+        private bool _pointerHoverOnly;
+        public void PointerHoverOnly(float scale) { _pointerHoverOnly=true; _hoverScale=scale; }
 
         public TMP_Text Label => _label;
 
@@ -377,7 +380,7 @@ namespace Core.PauseMenu
 
         private void Update()
         {
-            float target = (_hovered || _selected || _active) ? 1f : 0f;
+            float target = (_hovered || (!_pointerHoverOnly && ((_selected && Core.UiNavigation.UsingNavigation) || _active))) ? 1f : 0f;
             _hover = Mathf.MoveTowards(_hover, target, Time.unscaledDeltaTime * 9f);
             _press = Mathf.MoveTowards(_press, _down ? 1f : 0f, Time.unscaledDeltaTime * 14f);
             Apply(_hover, _press);
@@ -410,12 +413,12 @@ namespace Core.PauseMenu
 
             if (_bar != null)
             {
-                _bar.enabled = !primary && !tab;
+                _bar.enabled = !_pointerHoverOnly && !primary && !tab;
                 _bar.color = _style == PauseUiKit.ButtonStyle.Danger ? PauseUiKit.Danger : PauseUiKit.Accent;
                 _bar.rectTransform.sizeDelta = new Vector2(6f, _barMaxHeight * hover);
             }
 
-            transform.localScale = Vector3.one * (1f + 0.025f * hover - 0.02f * press);
+            transform.localScale = Vector3.one * (1f + _hoverScale * hover - 0.02f * press);
         }
 
         public void OnPointerEnter(PointerEventData e) => _hovered = true;

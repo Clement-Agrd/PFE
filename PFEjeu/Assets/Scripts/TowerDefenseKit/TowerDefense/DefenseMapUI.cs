@@ -21,8 +21,10 @@ namespace Core.TowerDefense
         private DefenseConstructionUI _construction;
         private VillageManager _village;
         private HeroRoster _roster;
-        private RectTransform _root, _list, _radial, _tooltip, _ghost;
+        private RectTransform _root, _list, _radial, _tooltip, _ghost, _rosterPanel;
         private TMP_Text _details, _message, _ghostLabel;
+        private TowerStatsPreview _towerStats;
+        private BarracksStatsPreview _barracksStats;
         private DefenseBuildSlot _selected;
         private heros _dragged;
         private int _rosterHash;
@@ -75,6 +77,8 @@ namespace Core.TowerDefense
             scaler.referenceResolution = new Vector2(1920,1080); scaler.matchWidthOrHeight = .5f;
             _root = (RectTransform)go.transform;
             var panel = NewImage("HeroRosterPanel", _root, Card, 16);
+            panel.raycastTarget = true;
+            _rosterPanel=panel.rectTransform;
             Anchor(panel.rectTransform, new Vector2(0, .5f), new Vector2(0,.5f), new Vector2(24,0), new Vector2(322,780));
             var title = NewText("Title", panel.transform, "HÉROS", 29, Accent, TextAlignmentOptions.Left, FontStyles.Bold);
             Anchor(title.rectTransform, new Vector2(0,1),new Vector2(0,1),new Vector2(18,-16),new Vector2(286,40));
@@ -95,7 +99,10 @@ namespace Core.TowerDefense
             _ghostLabel=NewText("Label",_ghost,"",20,Accent,TextAlignmentOptions.Center);Stretch(_ghostLabel.rectTransform);_ghostLabel.raycastTarget=false;
             _ghost.gameObject.AddComponent<CanvasGroup>().blocksRaycasts=false;
             _ghost.gameObject.SetActive(false);_tooltip.gameObject.SetActive(false);_radial.gameObject.SetActive(false);_root.gameObject.SetActive(false);
-            Core.UiNavigationScope.Register(_radial,Close,this,()=>IsRadialOpen);
+            _towerStats=new TowerStatsPreview(_root,"TowerStatsCard");
+            _barracksStats=new BarracksStatsPreview(_root,"BarracksStatsCard");
+            HideStats();
+            Core.UiNavigationScope.Register(_radial,Close,this,()=>IsRadialOpen,false);
         }
 
         private void LateUpdate()
@@ -106,6 +113,7 @@ namespace Core.TowerDefense
             _root.gameObject.SetActive(show);if(!show)return;
             if (Core.UiCloseKeys.Pressed(-1,this) && IsRadialOpen) Close();
             if (_selected != null && IsRadialOpen) PlaceRadial();
+            _message.gameObject.SetActive(!IsRadialOpen);
             foreach(var refresh in _refreshActions)refresh();
             if(Time.unscaledTime>=_nextRefresh)
             {
@@ -136,7 +144,7 @@ namespace Core.TowerDefense
                 if(heroes.Length==0){var empty=NewText("Empty",_list,expedition?"Aucun héros en mission":"Aucun héros recruté",17,TextMuted);Layout(empty.gameObject,height:32);}
                 foreach(var hero in heroes)
                 {
-                    var row=NewImage("Hero_"+hero.HeroName,_list,CardRaised,10);Layout(row.gameObject,height:92);
+                    var row=NewImage("Hero_"+hero.HeroName,_list,CardRaised,10);row.raycastTarget=true;Layout(row.gameObject,height:92);
                     AddHeroIcon(row.transform,hero,new Vector2(27,0),new Vector2(0,.5f),40);
                     var name=NewText("HeroName",row.transform,hero.HeroName+"  ·  niv. "+hero.Level,19,TextMain,TextAlignmentOptions.Left,FontStyles.Bold);
                     Anchor(name.rectTransform,new Vector2(0,1),new Vector2(0,1),new Vector2(54,-10),new Vector2(220,26));
@@ -158,8 +166,8 @@ namespace Core.TowerDefense
         }
         private void AddHeroIcon(Transform parent,heros hero,Vector2 pos,Vector2 anchor,float size)
         {
-            var icon=new GameObject("ClassIcon",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();icon.transform.SetParent(parent,false);icon.texture=Resources.Load<Texture2D>("HeroClasses/"+hero.Classe);icon.raycastTarget=false;
-            Anchor(icon.rectTransform,anchor,new Vector2(.5f,.5f),pos,new Vector2(size,size));
+            // Use the same class badges as recruitment and the hero inventory.
+            HeroClassIcons.Apply(parent,hero.Classe,size,pos.x-size*.5f);
         }
         private void RefreshBadges()
         {
@@ -171,7 +179,7 @@ namespace Core.TowerDefense
                 string key=slot.IsOccupied?(hero?hero.GetEntityId().ToString():"empty"):"vacant";
                 if(_badges.ContainsKey(slot)&&_badgeKeys[slot]==key)continue;
                 if(_badges.TryGetValue(slot,out var old)){old.gameObject.SetActive(false);Destroy(old.gameObject);}
-                var badge=NewImage("MapHero_"+slot.name,_root,CardRaised,12).rectTransform;Anchor(badge,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(172,42));
+                var badge=NewImage("MapHero_"+slot.name,_root,CardRaised,12).rectTransform;badge.GetComponent<Image>().raycastTarget=true;Anchor(badge,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(172,42));
                 badge.SetAsFirstSibling();
                 var text=NewText("Name",badge,hero?hero.HeroName:slot.IsOccupied?"Affecter un héros":"",17,hero?TextMain:TextMuted,TextAlignmentOptions.Center);Stretch(text.rectTransform);text.raycastTarget=false;
                 if(hero){AddHeroIcon(badge,hero,new Vector2(20,0),new Vector2(0,.5f),30);text.rectTransform.offsetMin=new Vector2(38,0);}
@@ -202,49 +210,94 @@ namespace Core.TowerDefense
         public void Drag(Vector2 screen){if(!_dragged)return;RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,screen,null,out var p);_ghost.anchoredPosition=p+new Vector2(90,20);}
         public void EndDrag(Vector2? screen)
         {
-            if(_dragged&&screen.HasValue&&screen.Value.x>350*_root.GetComponent<Canvas>().scaleFactor)
+            if(_dragged&&screen.HasValue&&RectTransformUtility.RectangleContainsScreenPoint(_rosterPanel,screen.Value,null))
             {
-                var slot=Slots().Where(s=>CanDrop(_dragged,s)).OrderBy(s=>Vector2.Distance(_view.MapCamera.WorldToScreenPoint(s.BuildAnchor.position),screen.Value)).FirstOrDefault();
-                if(slot&&Vector2.Distance(_view.MapCamera.WorldToScreenPoint(slot.BuildAnchor.position),screen.Value)<110*_root.GetComponent<Canvas>().scaleFactor)DropHero(_dragged,slot);
+                if(_construction.CanBuildNow&&!_dragged.IsOnExpedition)
+                {
+                    bool released=_dragged.AssignedTower?_dragged.AssignedTower.AssignHero(null):
+                        _dragged.AssignedBarracks&&_dragged.AssignedBarracks.AssignHero(null);
+                    if(released)_message.text=_dragged.HeroName+" est disponible.";
+                }
+            }
+            else if(_dragged&&screen.HasValue)
+            {
+                var slot=DropTarget(screen.Value);
+                if(slot&&CanDrop(_dragged,slot))DropHero(_dragged,slot);
                 else _message.text="Déplacement annulé : aucune défense compatible à cet endroit.";
             }
-            _dragged=null;if(_ghost)_ghost.gameObject.SetActive(false);_preview.Clear();_tooltip.gameObject.SetActive(false);_rosterHash=0;
+            _dragged=null;if(_ghost)_ghost.gameObject.SetActive(false);_preview.Clear();HideStats();_rosterHash=0;
+        }
+        private DefenseBuildSlot DropTarget(Vector2 screen)
+        {
+            // UI badges and the visible model are valid drop surfaces, even on tall towers.
+            var hits=new List<RaycastResult>();
+            if(EventSystem.current)
+            {
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current){position=screen},hits);
+                if(hits.Count>0)
+                {
+                    var pointer=hits[0].gameObject.GetComponentInParent<DefenseMapPointer>();
+                    return pointer ? pointer.slot : null;
+                }
+            }
+            foreach(var hit in Physics.RaycastAll(_view.MapCamera.ScreenPointToRay(screen),1000f).OrderBy(h=>h.distance))
+            {
+                var building=hit.collider.GetComponentInParent<Building>();
+                var slot=building?Slots().FirstOrDefault(s=>s.Occupant==building.gameObject):hit.collider.GetComponentInParent<DefenseBuildSlot>();
+                if(slot)return slot;
+            }
+            var nearest=Slots().Where(s=>s.IsOccupied).OrderBy(s=>Vector2.Distance(_view.MapCamera.WorldToScreenPoint(s.BuildAnchor.position),screen)).FirstOrDefault();
+            return nearest&&Vector2.Distance(_view.MapCamera.WorldToScreenPoint(nearest.BuildAnchor.position),screen)<110*_root.GetComponent<Canvas>().scaleFactor?nearest:null;
         }
         public void Hover(heros hero,DefenseBuildSlot slot)
         {
-            if(_dragged&&slot&&!CanDrop(_dragged,slot)){_preview.Clear();ShowDetails("DÉFENSE INCOMPATIBLE\nChoisis une défense de la famille du héros.");return;}
+            HideStats();_preview.Clear();
+            if(_dragged&&slot&&!CanDrop(_dragged,slot))return;
+            var candidate=_dragged?_dragged:hero;
             if(slot&&slot.IsOccupied)
             {
                 var tower=slot.Occupant.GetComponent<TowerHeroStation>();var altar=slot.Occupant.GetComponent<Barracks>();
-                if(tower)ShowTowerStats(tower.GetProfile(_dragged?_dragged:hero?hero:tower.AssignedHero),tower.CurrentLevel,(_dragged?_dragged:hero)?(_dragged?_dragged:hero).Level:0,slot.BuildAnchor);
-                else if(altar){_preview.ShowRange(slot.BuildAnchor,altar.PlacementRange);ShowDetails("AUTEL D’INVOCATION\nNiveau "+altar.CurrentLevel+"\nTroupes : "+altar.AliveSoldierCount+" / "+altar.MaximumSoldierCount+"\nZone de placement : "+altar.PlacementRange.ToString("0.#")+" m");}
+                if(tower)ShowTowerCard(tower,tower.CurrentLevel,candidate?candidate:tower.AssignedHero,"Affectation");
+                else if(altar)ShowBarracksCard(altar,altar.CurrentLevel,candidate?candidate:altar.AssignedHero,"Affectation");
             }
             else if(hero)
             {
-                var compatible=_construction.Catalog.Where(d=>d&&d.prefab).Select(d=>d.prefab.GetComponent<TowerHeroStation>()).Where(t=>t).Select(t=>t.GetCompatibleProfile(hero)).FirstOrDefault(p=>p);
-                if(compatible)
+                if(hero.AssignedTower){ShowTowerCard(hero.AssignedTower,hero.AssignedTower.CurrentLevel,hero,"Affectation");return;}
+                if(hero.AssignedBarracks){ShowBarracksCard(hero.AssignedBarracks,hero.AssignedBarracks.CurrentLevel,hero,"Affectation");return;}
+                foreach(var def in _construction.Catalog.Where(d=>d&&d.prefab))
                 {
-                    ShowDetails(hero.HeroName+" · "+hero.ClasseName+"\n"+hero.ExperienceLabel+"\nPortée : "+compatible.GetRange(hero.Level).ToString("0.#")+" m\nPhysique : "+compatible.GetStat(1,Stat.PhysicDamage,hero.Level).ToString("0.#")+" · Magie : "+compatible.GetStat(1,Stat.MagicDamage,hero.Level).ToString("0.#")+"\nValeurs pour une tour de niveau 1");
-                    if(hero.AssignedTower)ShowTowerStats(hero.AssignedTower.GetProfile(hero),hero.AssignedTower.CurrentLevel,hero.Level,hero.AssignedTower.transform);
-                    return;
+                    var station=def.prefab.GetComponent<TowerHeroStation>();var profile=station?station.GetCompatibleProfile(hero):null;
+                    if(profile){_towerStats.RefreshProfile(profile,1,hero,def.prefab.GetComponent<TowerShoot>(),hero.HeroName+" · "+hero.ClasseName);PlaceStats(_towerStats.Root,TowerStatsPreview.CardSize);return;}
+                    var altar=def.prefab.GetComponent<Barracks>();
+                    if(altar&&hero.Family==HeroFamily.Barracks){ShowBarracksCard(altar,1,hero,hero.HeroName+" · "+hero.ClasseName);return;}
                 }
-                ShowDetails(hero.HeroName+" · "+hero.ClasseName+"\nNiveau "+hero.Level+" · "+hero.ExperienceLabel+"\n"+heros.ClassDescription(hero.Classe));
-                if(hero.AssignedTower)_preview.ShowRange(hero.AssignedTower.transform,hero.AssignedTower.GetPreviewRange(hero));
             }
         }
-        public void StopHover(){if(_dragged)return;_preview.Clear();if(_tooltip)_tooltip.gameObject.SetActive(false);}
-        private void ShowDetails(string text)
+        public void StopHover(){if(_dragged)return;_preview.Clear();HideStats();}
+        private void HideStats()
         {
-            bool right=_selected==null||_radial.anchoredPosition.x<0;
-            Anchor(_tooltip,new Vector2(right?1:0,0),new Vector2(right?1:0,0),new Vector2(right?-24:364,24),new Vector2(350,224));
-            _tooltip.gameObject.SetActive(true);_details.text=text;
+            if(_tooltip)_tooltip.gameObject.SetActive(false);
+            if(_towerStats!=null)_towerStats.Root.gameObject.SetActive(false);
+            if(_barracksStats!=null)_barracksStats.Root.gameObject.SetActive(false);
         }
-        private void ShowTowerStats(SOTower profile,int level,int heroLevel,Transform anchor)
+        private void PlaceStats(RectTransform card,Vector2 size)
         {
-            if(!profile)return;_preview.Clear();_preview.ShowRange(anchor,profile.GetRange(heroLevel));
-            ShowDetails(profile.TowerName+" · niveau "+level+"\nPortée : "+profile.GetRange(heroLevel).ToString("0.#")+" m\nPhysique : "+profile.GetStat(level,Stat.PhysicDamage,heroLevel).ToString("0.#")+"  ·  Magie : "+profile.GetStat(level,Stat.MagicDamage,heroLevel).ToString("0.#")+"\nAttaques/s : "+profile.GetStat(level,Stat.AttackSpeed,heroLevel).ToString("0.##")+"\n"+profile.EffectDescription);
+            HideStats();bool right=_selected==null||_radial.anchoredPosition.x<0;
+            Anchor(card,new Vector2(right?1:0,0),new Vector2(right?1:0,0),new Vector2(right?-24:364,24),size);
+            card.gameObject.SetActive(true);card.SetAsLastSibling();
         }
-
+        private void ShowTowerCard(TowerHeroStation station,int level,heros candidate,string title)
+        {
+            _towerStats.Refresh(station,level,candidate,title);
+            _preview.ShowRange(station.transform,station.GetPreviewRange(candidate));
+            PlaceStats(_towerStats.Root,TowerStatsPreview.CardSize);
+        }
+        private void ShowBarracksCard(Barracks altar,int level,heros candidate,string title)
+        {
+            _barracksStats.Refresh(altar,level,candidate,title);
+            if(altar.gameObject.scene.IsValid())_preview.ShowRange(altar.transform,altar.PlacementRange);
+            PlaceStats(_barracksStats.Root,BarracksStatsPreview.CardSize);
+        }
         public void Open(DefenseBuildSlot slot)
         {
             Close();_construction.Close();BarracksFlagPlacement.CancelActivePlacement();_selected=slot;_demolitionPending=false;BuildRadial();_radial.gameObject.SetActive(true);PlaceRadial();
@@ -252,22 +305,19 @@ namespace Core.TowerDefense
         private void PlaceRadial()
         {
             var screen=_view.MapCamera.WorldToScreenPoint(_selected.BuildAnchor.position);RectTransformUtility.ScreenPointToLocalPointInRectangle(_root,screen,null,out var p);
-            var size=_root.rect.size;p.x=Mathf.Clamp(p.x,-size.x*.5f+650,size.x*.5f-310);p.y=Mathf.Clamp(p.y,-size.y*.5f+250,size.y*.5f-240);_radial.anchoredPosition=p;
+            var size=_root.rect.size;p.x=Mathf.Clamp(p.x,-size.x*.5f+690,size.x*.5f-340);p.y=Mathf.Clamp(p.y,-size.y*.5f+250,size.y*.5f-240);_radial.anchoredPosition=p;
         }
         private void BuildRadial()
         {
             foreach(Transform child in _radial){child.gameObject.SetActive(false);Destroy(child.gameObject);}_refreshActions.Clear();
             var ring=new GameObject("ActionCircle",typeof(RectTransform),typeof(DefenseMapRing)).GetComponent<DefenseMapRing>();ring.transform.SetParent(_radial,false);Anchor(ring.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(420,340));ring.color=new Color(Accent.r,Accent.g,Accent.b,.65f);ring.raycastTarget=false;
-            var center=NewImage("Context",_radial,Card,14);Anchor(center.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(200,62));
-            var title=NewText("Title",center.transform,_selected.IsOccupied?"DÉFENSE · NIVEAU "+_selected.Occupant.GetComponent<Building>().CurrentLevel:"CONSTRUIRE",20,Accent,TextAlignmentOptions.Center,FontStyles.Bold);Stretch(title.rectTransform);title.raycastTarget=false;
             if(!_selected.IsOccupied)
             {
                 int index=0;foreach(var def in _construction.Catalog.Where(d=>d&&d.prefab).OrderBy(d=>d.prefab.GetComponent<Barracks>()?2:d.name.IndexOf("Chaman",StringComparison.OrdinalIgnoreCase)>=0?0:1))
                 {
                     var definition=def;float angle=(150-index*120)*Mathf.Deg2Rad;index++;
                     var button=Action(def.displayName,new Vector2(Mathf.Cos(angle)*210,Mathf.Sin(angle)*170),()=>{if(!_construction.TryBuild(_selected,definition,out var reason))_message.text=reason;else Close();},()=>PreviewBuild(definition));
-                    var symbol=def.prefab.GetComponent<Barracks>()?"Tank":def.name.IndexOf("Chaman",StringComparison.OrdinalIgnoreCase)>=0?"ChamanFeu":"ArcLong";
-                    var icon=new GameObject("DefenseIcon",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();icon.transform.SetParent(button.transform,false);icon.texture=Resources.Load<Texture2D>("HeroClasses/"+symbol);icon.raycastTarget=false;Anchor(icon.rectTransform,new Vector2(0,.5f),new Vector2(0,.5f),new Vector2(12,21),new Vector2(35,35));button.Label.rectTransform.offsetMin=new Vector2(53,40);
+                    AddActionIcon(button,def.prefab.GetComponent<Barracks>()?"SummoningAltar":def.name.IndexOf("Chaman",StringComparison.OrdinalIgnoreCase)>=0?"ShamanTower":"ArcherTower");
                     Costs(button.transform,def.costs);_refreshActions.Add(()=>{bool ok=_construction.CanBuild(_selected,definition,out _);button.GetComponent<Button>().interactable=ok;return ok;});
                 }
             }
@@ -275,45 +325,61 @@ namespace Core.TowerDefense
             {
                 var building=_selected.Occupant.GetComponent<Building>();
                 var upgrade=Action(building.IsMaxLevel?"Niveau maximum":"Améliorer",new Vector2(-210,110),()=>{if(!_construction.CanBuildNow)return;if(_village.TryUpgrade(building)){BuildRadial();}else{_village.CanUpgrade(building,out var reason);_message.text=reason;}},()=>PreviewUpgrade(building));
+                AddActionIcon(upgrade,"Upgrade");
                 Costs(upgrade.transform,building.GetNextLevelData()?.upgradeCost);_refreshActions.Add(()=>{bool ok=_construction.CanBuildNow&&_village.CanUpgrade(building,out _);upgrade.GetComponent<Button>().interactable=ok;return ok;});
-                var demolish=Action(_demolitionPending?"Confirmer ?":"Démolir",new Vector2(210,110),()=>{if(!_demolitionPending){_demolitionPending=true;BuildRadial();return;}if(_construction.TryDemolish(building,out var reason))Close();else _message.text=reason;},()=>ShowDetails("DÉMOLITION\nRemboursement de 50 % des ressources investies\n"+_construction.RefundLabel(building)));
-                Costs(demolish.transform,_construction.RefundPreview(building).Select(p=>new ResourceCost{item=p.Key,amount=p.Value}));
+                var demolish=Action(_demolitionPending?"Confirmer ?":"Démolir",new Vector2(210,110),()=>{if(!_demolitionPending){_demolitionPending=true;BuildRadial();return;}if(_construction.TryDemolish(building,out var reason))Close();else _message.text=reason;},()=>Hover(null,_selected));
+                demolish.PointerHoverOnly(.12f);
+                AddActionIcon(demolish,"Demolish");
+                if(_demolitionPending)demolish.GetComponentInChildren<RawImage>().color=Danger;
+                Costs(demolish.transform,_construction.RefundPreview(building).Select(p=>new ResourceCost{item=p.Key,amount=p.Value}),false);
                 _refreshActions.Add(()=>{bool ok=_construction.CanDemolish(building);demolish.GetComponent<Button>().interactable=ok;return ok;});
                 var placement=building.GetComponent<BarracksFlagPlacement>();if(placement)
                 {
                     var move=Action("Déplacer les troupes",new Vector2(0,-170),()=>{if(!_construction.CanBuildNow)return;Close();placement.BeginPlacement(null,_view);},()=>Hover(null,_selected));
+                    AddActionIcon(move,"RallyFlag");
                     _refreshActions.Add(()=>{move.GetComponent<Button>().interactable=_construction.CanBuildNow;return _construction.CanBuildNow;});
                 }
             }
-            var cancel=NewButton(_radial,"×",Close,ButtonStyle.Danger,25);Anchor((RectTransform)cancel.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(245,-155),new Vector2(48,48));
+            var cancel=NewButton(_radial,"×",Close,ButtonStyle.Danger,25);cancel.PointerHoverOnly(.08f);Anchor((RectTransform)cancel.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(245,-155),new Vector2(48,48));
         }
         private Core.PauseMenu.PauseButton Action(string label,Vector2 position,Action action,Action hover)
         {
-            var button=NewButton(_radial,label,action,ButtonStyle.Secondary,20);Anchor((RectTransform)button.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),position,new Vector2(192,116));
+            var button=NewButton(_radial,label,action,ButtonStyle.Secondary,20);Anchor((RectTransform)button.transform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),position,new Vector2(124,124));
+            button.Label.text="";
+            button.PointerHoverOnly(.08f);
             button.Label.alignment=TextAlignmentOptions.Center;button.Label.textWrappingMode=TextWrappingModes.Normal;button.Label.rectTransform.offsetMin=new Vector2(12,40);button.Label.rectTransform.offsetMax=new Vector2(-12,-8);
             var pointer=button.gameObject.AddComponent<DefenseMapPointer>();pointer.owner=this;pointer.onHover=hover;return button;
         }
-        private void Costs(Transform parent,IEnumerable<ResourceCost> costs)
+        private void AddActionIcon(Core.PauseMenu.PauseButton button,string name)
         {
-            var entries=costs?.Where(c=>c.item&&c.amount>0).ToArray()??Array.Empty<ResourceCost>();
-            if(entries.Length==0){var text=NewText("Cost",parent,"—",16,TextMuted,TextAlignmentOptions.Center);Anchor(text.rectTransform,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,10),new Vector2(170,28));return;}
-            var row=NewRect("Costs",parent);Anchor(row,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,7),new Vector2(180,32));HStack(row.gameObject,6);
-            foreach(var cost in entries){var cell=NewRect("Resource_"+cost.item.DisplayName,row);Layout(cell.gameObject,flexW:1);var image=NewImage("Icon",cell,Color.white,0);image.sprite=cost.item.Icon;image.preserveAspect=true;image.raycastTarget=false;Anchor(image.rectTransform,new Vector2(0,.5f),new Vector2(0,.5f),Vector2.zero,new Vector2(24,24));var text=NewText("Amount",cell,cost.amount.ToString(),16,TextMain);Stretch(text.rectTransform);text.rectTransform.offsetMin=new Vector2(27,0);text.raycastTarget=false;}
+            var icon=new GameObject("ActionIcon",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
+            icon.transform.SetParent(button.transform,false);icon.texture=Resources.Load<Texture2D>("DefenseActions/"+name);icon.raycastTarget=false;
+            Anchor(icon.rectTransform,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-8),new Vector2(82,82));
+            button.Label.rectTransform.offsetMin=new Vector2(94,40);
+        }
+        private void Costs(Transform parent,IEnumerable<ResourceCost> costs,bool checkStock=true)
+        {
+            var entries=costs?.Where(c=>c.item&&c.amount>0).GroupBy(c=>c.item).Select(g=>new ResourceCost{item=g.Key,amount=g.Sum(c=>c.amount)}).ToArray()??Array.Empty<ResourceCost>();
+            if(entries.Length==0)return;
+            var row=NewRect("Costs",parent);Anchor(row,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,7),new Vector2(116,28));HStack(row.gameObject,4);
+            foreach(var cost in entries){var cell=NewRect("Resource_"+cost.item.DisplayName,row);Layout(cell.gameObject,flexW:1);var image=NewImage("Icon",cell,Color.white,0);image.sprite=cost.item.Icon;image.preserveAspect=true;image.raycastTarget=false;Anchor(image.rectTransform,new Vector2(0,.5f),new Vector2(0,.5f),Vector2.zero,new Vector2(20,20));var text=NewText("Amount",cell,cost.amount.ToString(),16,TextMain);Stretch(text.rectTransform);text.rectTransform.offsetMin=new Vector2(23,0);text.raycastTarget=false;
+                if(checkStock)_refreshActions.Add(()=>{text.color=_village!=null&&_village.HdvInventory!=null&&_village.HdvInventory.Count(cost.item)>=cost.amount?TextMain:Danger;return true;});
+            }
         }
         private void PreviewUpgrade(Building building)
         {
-            var station=building.GetComponent<TowerHeroStation>();
-            if(station && !building.IsMaxLevel) ShowTowerStats(station.GetProfile(station.AssignedHero),building.CurrentLevel+1,station.AssignedHero?station.AssignedHero.Level:0,_selected.BuildAnchor);
-            else Hover(null,_selected);
+            HideStats();_preview.Clear();var station=building.GetComponent<TowerHeroStation>();var altar=building.GetComponent<Barracks>();
+            int level=building.IsMaxLevel?building.CurrentLevel:building.CurrentLevel+1;
+            if(station)ShowTowerCard(station,level,station.AssignedHero,"Amélioration");
+            else if(altar)ShowBarracksCard(altar,level,altar.AssignedHero,"Amélioration");
         }
         private void PreviewBuild(DefenseBuildingDefinition def)
         {
-            if(_selected==null)return;_preview.Clear();_preview.Show(_selected.BuildAnchor,def);var tower=def.prefab.GetComponent<Tower>();
-            if(tower){var profile=tower.BaseProfile;ShowDetails(def.displayName+"\nPortée : "+profile.GetRange(0).ToString("0.#")+" m\nPhysique : "+profile.GetStat(1,Stat.PhysicDamage,0).ToString("0.#")+" · Magie : "+profile.GetStat(1,Stat.MagicDamage,0).ToString("0.#")+"\nAttaques/s : "+profile.GetStat(1,Stat.AttackSpeed,0).ToString("0.##"));}
-            else ShowDetails(def.displayName+"\nInvoque des troupes selon le héros affecté.\nHDV niveau "+def.requiredTownHallLevel+" requis.");
-            if(!_construction.CanBuild(_selected,def,out var reason))_details.text+="\n<color=#F19B83>"+reason+"</color>";
+            if(_selected==null)return;HideStats();_preview.Clear();_preview.Show(_selected.BuildAnchor,def);var tower=def.prefab.GetComponent<Tower>();
+            if(tower){_towerStats.RefreshProfile(tower.BaseProfile,1,null,def.prefab.GetComponent<TowerShoot>(),def.displayName);PlaceStats(_towerStats.Root,TowerStatsPreview.CardSize);}
+            else {var altar=def.prefab.GetComponent<Barracks>();if(altar)ShowBarracksCard(altar,1,null,def.displayName);}
         }
-        public void Close(){_selected=null;_refreshActions.Clear();_preview.Clear();if(_radial)_radial.gameObject.SetActive(false);if(_tooltip)_tooltip.gameObject.SetActive(false);}
+        public void Close(){_selected=null;_refreshActions.Clear();_preview.Clear();if(_radial)_radial.gameObject.SetActive(false);HideStats();}
         private void OnDestroy(){if(_view){_view.OnMapAreaChanged-=Close;_view.OnExitedVillageView-=Close;_view.OnMapSelectionChanging-=Close;}_preview.Dispose();if(_root)Destroy(_root.gameObject);}
     }
 
@@ -330,16 +396,17 @@ namespace Core.TowerDefense
         }
     }
 
-    public sealed class DefenseMapPointer : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IPointerClickHandler,ISelectHandler
+    public sealed class DefenseMapPointer : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IPointerClickHandler,IPointerDownHandler,ISelectHandler
     {
-        public DefenseMapUI owner;public heros hero;public DefenseBuildSlot slot;public Action onHover;
+        public DefenseMapUI owner;public heros hero;public DefenseBuildSlot slot;public Action onHover;private bool _didDrag;
         public void OnPointerEnter(PointerEventData e){if(onHover!=null)onHover();else owner.Hover(hero,slot);}
         public void OnPointerExit(PointerEventData e)=>owner.StopHover();
-        public void OnSelect(BaseEventData e){if(onHover!=null)onHover();}
-        public void OnBeginDrag(PointerEventData e){owner.BeginDrag(hero);owner.Drag(e.position);}
+        public void OnSelect(BaseEventData e){if(Core.UiNavigation.UsingNavigation&&onHover!=null)onHover();}
+        public void OnBeginDrag(PointerEventData e){_didDrag=true;owner.BeginDrag(hero);owner.Drag(e.position);}
         public void OnDrag(PointerEventData e)=>owner.Drag(e.position);
         public void OnEndDrag(PointerEventData e)=>owner.EndDrag(e.position);
-        public void OnPointerClick(PointerEventData e){if(slot&&owner.DraggedHero==null)owner.Open(slot);}
+        public void OnPointerClick(PointerEventData e){if(!_didDrag&&!e.dragging&&e.button==PointerEventData.InputButton.Left&&slot&&owner.DraggedHero==null)owner.Open(slot);_didDrag=false;}
+        public void OnPointerDown(PointerEventData e)=>_didDrag=false;
     }
 }
 

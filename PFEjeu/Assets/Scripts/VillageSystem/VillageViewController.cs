@@ -156,8 +156,13 @@ namespace Core.Village
                 if (slot != null && !slot.IsOccupied)
                     SelectDefenseSlot(slot);
                 else
-                    SelectBuilding(hit.collider.GetComponentInParent<Building>());
+                {
+                    var building=hit.collider.GetComponentInParent<Building>();
+                    if(building!=null)SelectBuilding(building);
+                    else OnMapSelectionChanging?.Invoke();
+                }
             }
+            else OnMapSelectionChanging?.Invoke();
         }
 
         public void SelectDefenseSlot(Core.TowerDefense.DefenseBuildSlot slot)
@@ -200,10 +205,14 @@ namespace Core.Village
         private void TrySelectBuilding()
         {
             // Un clic sur l'UI (bouton du panneau...) ne doit pas sélectionner le bâtiment derrière.
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
-
             if (Mouse.current == null) return;
             Vector2 mousePos = Mouse.current.position.ReadValue();
+            if(EventSystem.current!=null)
+            {
+                var hits=new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current){position=mousePos},hits);
+                if(hits.Count>0)return;
+            }
             Ray ray = targetCamera.ScreenPointToRay(mousePos);
 
             SelectMapRay(ray);
