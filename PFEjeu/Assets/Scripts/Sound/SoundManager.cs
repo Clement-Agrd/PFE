@@ -1,34 +1,13 @@
+using System.Collections.Generic;
 using Ami.BroAudio.Runtime;
 using UnityEngine;
 using Ami.BroAudio;
+using UnityEngine.SceneManagement;
 
 public class SoundManager : MonoBehaviour
 {
-    [Header("music")]
-    [SerializeField] private SoundID combatTheme ;
-    public SoundID CombatTheme => combatTheme;
-    
-    [SerializeField] private SoundID villageTheme;
-    public SoundID VillageTheme => villageTheme;
-    
-    [SerializeField] private SoundID introTheme;
-    public SoundID IntroTheme => introTheme;
-    
-    [SerializeField] private SoundID gameOver;
-    public SoundID GameOver  => gameOver;
-    
-    [SerializeField] private SoundID win;
-    public SoundID Win => win;
-    
-    [Header("son")]
-    [SerializeField] private SoundID ui;
-    public SoundID UI => ui;
-    
-    [SerializeField] private SoundID validation;
-    public SoundID Validation => validation;
-    
-    [SerializeField] private SoundID cancel;
-    public SoundID Cancel => cancel;
+    [SerializeField] private List<Music> musics;
+    [SerializeField] private List<SFX> sfx;
 
     public static SoundManager Instance { get; private set; }
     void Awake()
@@ -42,17 +21,56 @@ public class SoundManager : MonoBehaviour
         Debug.Log("SoundManager Instance initialisée");
     }
 
+    void Start()
+    {
+        string nameScene = SceneManager.GetActiveScene().name;
+
+        if (nameScene == "MainMenu")
+        {
+            PlayMusic("MainMenu");
+        }
+
+        if (nameScene == "SceneVerticalSlice")
+        {
+            PlayMusic("VillageTheme");
+        }
+    }
+
+    //----- Création de liste de son -----//
+    [System.Serializable]
+    public class Music
+    {
+        public string musicName;
+        public SoundID musicSound;
+    }
+
+    [System.Serializable]
+    public class SFX
+    {
+        public string sfxName;
+        public SoundID sfxSound;
+    }
+    
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Space))
         {
-            BroAudio.Play(villageTheme);
+            
         }
     }
     
-    public void PlayMusic(SoundID name)
+    //----- Lancement de son -----//
+    public void PlayMusic(string musicName)
     {
-        BroAudio.Play(name);
+        Music music = musics.Find(m => m.musicName == musicName);
+
+        if (music == null)
+        {
+            Debug.LogWarning($"Music not found : {musicName}");
+            return;
+        }
+
+        BroAudio.Play(music.musicSound);
     }
 
     public void PlaySFX(SoundID name, Transform parent)
