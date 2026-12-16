@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Ami.BroAudio.Runtime;
 using UnityEngine;
 using Ami.BroAudio;
 using UnityEngine.SceneManagement;
@@ -7,7 +6,7 @@ using UnityEngine.SceneManagement;
 public class SoundManager : MonoBehaviour
 {
     [SerializeField] private List<Music> musics;
-    [SerializeField] private List<SFX> sfx;
+    [SerializeField] private List<UI> ui;
 
     public static SoundManager Instance { get; private set; }
     void Awake()
@@ -45,10 +44,10 @@ public class SoundManager : MonoBehaviour
     }
 
     [System.Serializable]
-    public class SFX
+    public class UI
     {
-        public string sfxName;
-        public SoundID sfxSound;
+        public string UIName;
+        public SoundID UISound;
     }
     
     private void Update()
@@ -71,6 +70,19 @@ public class SoundManager : MonoBehaviour
         }
 
         BroAudio.Play(music.musicSound);
+    }
+    
+    public void PlayUI(string uiName)
+    {
+        UI Ui = ui.Find(m => m.UIName == uiName);
+
+        if (Ui == null)
+        {
+            Debug.LogWarning($"Music not found : {uiName}");
+            return;
+        }
+
+        BroAudio.Play(Ui.UISound);
     }
 
     public void PlaySFX(SoundID name, Transform parent)
